@@ -1,0 +1,24 @@
+"""Test setup: every test run uses a fresh temporary database and uploads folder."""
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+_tmp = Path(tempfile.mkdtemp(prefix="agrimon-test-"))
+os.environ["DATABASE_PATH"] = str(_tmp / "test.db")
+os.environ["UPLOADS_DIR"] = str(_tmp / "uploads")
+os.environ["INGEST_TOKEN"] = "test-token"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+
+@pytest.fixture(scope="session")
+def client():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as c:
+        yield c

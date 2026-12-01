@@ -1,0 +1,9 @@
+# Backend dependencies (pinned so every machine gets the same versions).
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+sqlmodel==0.0.50
+python-multipart==0.0.34
+
+# Tests
+pytest==9.2.0
+httpx==0.29.0

@@ -1,19 +1,68 @@
-# backend — agrimon-api (Phase 2)
+# backend — agrimon-api
 
-FastAPI + SQLite. Seeds itself from `/data`, serves the same data as the web app's demo
-mode, accepts community reports and device readings, and computes alerts.
+FastAPI + SQLite. On first start it creates `backend/agrimon.db` and fills it from `/data`
+(the single source of truth). It serves the same data as the web app's file mode, accepts
+community reports and device readings, and computes alerts.
 
-Planned endpoints:
+## Run
+
+From this `backend/` folder (first time only: create the virtual environment):
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+Start the API (auto-reloads when you edit code):
+
+```powershell
+.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+```
+
+- Interactive docs: http://localhost:8000/docs (try every endpoint from the browser)
+- Web app against this API: `npm run dev:api` in `apps/web`
+
+Other commands:
+
+| Command | What it does |
+|---|---|
+| `.venv\Scripts\python -m pytest` | Tests: API, shared alert cases, TS↔Python golden file |
+| `.venv\Scripts\python -m app.seed --reset` | Wipe the database and reseed from `/data` |
+| `.venv\Scripts\python -m tests.golden` | Rewrite `data/demo/alert-golden.json` after changing the data or the rule |
+
+## Files
+
+| File | What it does |
+|---|---|
+| `app/main.py` | The endpoints |
+| `app/models.py` | Database tables (mirror `docs/data-format.md`) |
+| `app/schemas.py` | Validation of incoming reports and device readings |
+| `app/alerts.py` | The alert rule, a line-by-line port of `apps/web/src/data/alerts.ts` |
+| `app/seed.py` | Loads `/data` into an empty database |
+| `app/config.py` | Paths and settings from the root `.env` |
+| `app/db.py` | SQLite connection |
+
+## Endpoints
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/fields` | Field list with boundaries and current status |
-| GET | `/api/fields/{id}/observations` | Satellite observations for a field |
-| GET | `/api/fields/{id}/readings` | Ground-sensor readings for a field |
-| GET | `/api/devices` | Detectors and their last-seen status |
-| GET | `/api/alerts` | Current alerts with reason + recommendation |
-| GET | `/api/reports` | Community reports |
-| POST | `/api/reports` | Submit a report (used by the offline sync queue) |
-| POST | `/api/ingest` | Device reading from an ESP32 or the simulator |
+| GET | `/api/health` | Status and field count |
+| GET | `/api/fields` | Fields as GeoJSON (same format as `data/fields.geojson`) |
+| GET | `/api/observations?field_id=` | Satellite observations |
+| GET | `/api/readings?field_id=&since=` | Ground-sensor readings (`since` = only newer than an ISO timestamp) |
+| GET | `/api/irrigation?field_id=` | Irrigation events |
+| GET | `/api/devices` | Detectors with status and last-seen time |
+| GET | `/api/alerts` | Current assessment per field, with an English reason and recommendation |
+| GET | `/api/reports` | Community reports, newest first |
+| POST | `/api/reports` | New report as `multipart/form-data` (fields + optional `photo` ≤ 5 MB). Re-sending the same `id` returns the stored report, so offline sync can safely retry |
+| POST | `/api/ingest` | Device readings (header `X-Ingest-Token`). Already-stored (device, timestamp) pairs are skipped, so a detector can re-send its buffer |
 
-Interactive docs at `/docs` once running. Requires Python 3.11+.
+## Notes
+
+- **One alert rule, two languages.** Both versions read `data/alert-settings.json`, both
+  pass `data/demo/alert-cases.json`, and both reproduce `data/demo/alert-golden.json`
+  (every field, every day of the last 60 days of the demo season) exactly.
+- **Windows "DLL load failed while importing _util_cy".** Smart App Control can block
+  SQLAlchemy's optional compiled speed-ups. `app/__init__.py` switches SQLAlchemy to its
+  pure-Python mode, which behaves the same.
+- Dates are stored as ISO text in UTC, exactly as in `/data` and the API.

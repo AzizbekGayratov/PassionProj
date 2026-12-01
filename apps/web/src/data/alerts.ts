@@ -58,7 +58,8 @@ const std = (values: number[]) => {
   const m = mean(values)
   return Math.sqrt(mean(values.map((v) => (v - m) ** 2)))
 }
-const round = (value: number, digits: number) => Number(value.toFixed(digits))
+// "+ 0" turns -0 into 0, so a tiny negative value never prints as "-0".
+const round = (value: number, digits: number) => Number(value.toFixed(digits)) + 0
 
 export function assessField(input: AssessmentInput, settings: AlertSettings = ALERT_SETTINGS): Assessment {
   const today = dayNumber(input.asOf)
@@ -123,7 +124,7 @@ export function assessField(input: AssessmentInput, settings: AlertSettings = AL
   const z = (latest.ndmi - baselineMean) / Math.max(std(values), settings.MIN_STD)
   evidence.ndmi_baseline_mean = round(baselineMean, 3)
   evidence.ndmi_z = round(z, 2)
-  evidence.ndmi_pct_drop = baselineMean !== 0 ? Math.round(((baselineMean - latest.ndmi) / Math.abs(baselineMean)) * 100) : null
+  evidence.ndmi_pct_drop = baselineMean !== 0 ? Math.round(((baselineMean - latest.ndmi) / Math.abs(baselineMean)) * 100) + 0 : null
 
   const satelliteAnomaly = z <= settings.Z_THRESHOLD
 
