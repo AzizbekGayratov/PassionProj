@@ -160,6 +160,8 @@ def explain_en(a: dict[str, Any]) -> tuple[str, str]:
 
     if e["days_since_irrigation"] is None:
         parts.append("No irrigation has been recorded.")
+    elif e["days_since_irrigation"] == 0:
+        parts.append("The field was irrigated today.")
     else:
         parts.append(f"Last irrigation was {e['days_since_irrigation']} days ago.")
 

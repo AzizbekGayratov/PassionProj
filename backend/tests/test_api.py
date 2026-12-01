@@ -87,7 +87,20 @@ def test_ingest_stores_and_skips_duplicates(client):
 
     new = client.get("/api/readings", params={"field_id": "SHA-003", "since": "2026-09-30T23:59:59Z"}).json()
     assert {r["timestamp"] for r in new} == {now, "2026-10-01T00:00:00Z"}
-    assert all(r["source"] == "device" for r in new)
+    assert all(r["source"] == "demo" for r in new)  # DET-02 is a demo device, so its readings stay demo
+
+
+def test_ingest_detects_irrigation_from_soil_jump(client):
+    headers = TOKEN
+    dry = {"device_id": "DET-01", "firmware_version": "0.1.0", "readings": [_reading("2026-10-05T06:00:00Z", soil_moisture=17.0)]}
+    assert client.post("/api/ingest", json=dry, headers=headers).json()["irrigation_detected"] == []
+    small_rise = {"device_id": "DET-01", "firmware_version": "0.1.0", "readings": [_reading("2026-10-05T07:00:00Z", soil_moisture=19.5)]}
+    assert client.post("/api/ingest", json=small_rise, headers=headers).json()["irrigation_detected"] == []
+    watered = {"device_id": "DET-01", "firmware_version": "0.1.0", "readings": [_reading("2026-10-05T08:00:00Z", soil_moisture=32.0)]}
+    assert client.post("/api/ingest", json=watered, headers=headers).json()["irrigation_detected"] == ["2026-10-05"]
+
+    events = client.get("/api/irrigation", params={"field_id": "SHA-002"}).json()
+    assert {"field_id": "SHA-002", "date": "2026-10-05", "source": "sensor_inferred"} in events
 
 
 def test_ingest_validates_payload(client):

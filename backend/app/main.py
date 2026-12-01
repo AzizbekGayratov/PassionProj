@@ -28,6 +28,8 @@ settings = get_settings()
 SessionDep = Annotated[Session, Depends(get_session)]
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
 LOW_BATTERY_PCT = 20
+# A soil-moisture rise this big between two readings means the field was irrigated.
+IRRIGATION_JUMP_PCT = 6.0
 
 
 def iso_utc(value: datetime) -> str:
@@ -198,7 +200,11 @@ def ingest(
     x_ingest_token: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     """Readings from a detector or the simulator. Requires the X-Ingest-Token header.
-    Readings already stored (same device + timestamp) are skipped, so re-sending is safe."""
+    Readings already stored (same device + timestamp) are skipped, so re-sending is safe.
+
+    - A reading gets the device's `source`: readings from a demo device stay "demo".
+    - A soil-moisture jump of IRRIGATION_JUMP_PCT or more since the previous reading is
+      recorded as an irrigation event (source "sensor_inferred"), which the alert rule uses."""
     if x_ingest_token != settings.ingest_token:
         raise HTTPException(401, "missing or wrong X-Ingest-Token")
     device = session.get(Device, payload.device_id)
@@ -206,27 +212,43 @@ def ingest(
         raise HTTPException(404, f"unknown device {payload.device_id}; register it first")
 
     stored = 0
-    for r in payload.readings:
+    irrigations: list[str] = []
+    for r in sorted(payload.readings, key=lambda r: r.timestamp):
+        timestamp = iso_utc(r.timestamp)
+        previous = session.exec(
+            select(Reading)
+            .where(Reading.device_id == device.id, Reading.timestamp < timestamp)
+            .order_by(col(Reading.timestamp).desc())
+        ).first()
         row = Reading(
             **r.model_dump(exclude={"timestamp"}),
-            timestamp=iso_utc(r.timestamp),
+            timestamp=timestamp,
             device_id=device.id,
             field_id=device.field_id,
-            source="device",
+            source=device.source,
         )
         try:
             with session.begin_nested():  # savepoint: one duplicate doesn't undo the others
                 session.add(row)
             stored += 1
         except IntegrityError:
-            pass  # already have this (device, timestamp)
+            continue  # already have this (device, timestamp)
+
+        if previous and r.soil_moisture - previous.soil_moisture >= IRRIGATION_JUMP_PCT:
+            try:
+                with session.begin_nested():
+                    session.add(Irrigation(field_id=device.field_id, date=timestamp[:10], source="sensor_inferred"))
+                irrigations.append(timestamp[:10])
+            except IntegrityError:
+                pass  # this field already has an irrigation on that date
 
     latest = max(payload.readings, key=lambda r: r.timestamp)
-    device.last_seen = max(device.last_seen, iso_utc(latest.timestamp))
+    if iso_utc(latest.timestamp) >= device.last_seen:  # an old buffered batch doesn't change the status
+        device.last_seen = iso_utc(latest.timestamp)
+        device.status = "low_battery" if latest.battery_pct < LOW_BATTERY_PCT else "online"
     device.firmware_version = payload.firmware_version
-    device.status = "low_battery" if latest.battery_pct < LOW_BATTERY_PCT else "online"
     session.add(device)
     session.commit()
 
     total = session.exec(select(func.count()).select_from(Reading).where(Reading.device_id == device.id)).one()
-    return {"stored": stored, "skipped": len(payload.readings) - stored, "device_total": total}
+    return {"stored": stored, "skipped": len(payload.readings) - stored, "irrigation_detected": irrigations, "device_total": total}

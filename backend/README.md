@@ -55,7 +55,7 @@ Other commands:
 | GET | `/api/alerts` | Current assessment per field, with an English reason and recommendation |
 | GET | `/api/reports` | Community reports, newest first |
 | POST | `/api/reports` | New report as `multipart/form-data` (fields + optional `photo` ≤ 5 MB). Re-sending the same `id` returns the stored report, so offline sync can safely retry |
-| POST | `/api/ingest` | Device readings (header `X-Ingest-Token`). Already-stored (device, timestamp) pairs are skipped, so a detector can re-send its buffer |
+| POST | `/api/ingest` | Device readings (header `X-Ingest-Token`). Already-stored (device, timestamp) pairs are skipped, so a detector can re-send its buffer. Readings take the device's `source`; a soil-moisture jump ≥ 6 points is stored as an irrigation event |
 
 ## Notes
 

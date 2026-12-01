@@ -86,6 +86,10 @@ SHA-001,2026-06-20,demo
 
 `source`: `farmer_report`, `sensor_inferred` (soil moisture jump), or `demo`.
 
+The backend adds `sensor_inferred` events itself: a soil-moisture rise of 6 percentage
+points or more between two readings of the same detector counts as an irrigation on that
+(UTC) date.
+
 ---
 
 ## Device — `data/demo/detectors.json`
@@ -167,7 +171,14 @@ Header: `X-Ingest-Token: <INGEST_TOKEN from .env>`
 ```
 
 The server looks up `field_id` from the device registry. The detector does not need to
-know which field it is in.
+know which field it is in. Each stored reading gets the `source` of its device, so
+readings from a demo detector (including the simulator) stay labelled demo data.
+
+The response says what happened, so a detector can clear its buffer:
+
+```json
+{ "stored": 1, "skipped": 0, "irrigation_detected": ["2026-10-01"], "device_total": 857 }
+```
 
 ---
 
