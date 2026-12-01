@@ -23,6 +23,7 @@ export const en = {
   'common.cancel': 'Cancel',
   'common.loading': 'Loading data…',
   'common.loadError': 'Could not load the data.',
+  'common.loadErrorOffline': "You're offline and this device has no saved copy of the data yet. Connect once, then it works offline.",
   'common.all': 'All',
   'common.fieldN': 'Field {n}',
   'common.ha': '{n} ha',
@@ -95,6 +96,9 @@ export const en = {
   'sync.synced': 'Synced',
   'sync.pending': 'Pending sync',
   'sync.failed': 'Sync failed',
+  'status.offline': 'Offline',
+  'status.pending': '{n} to send',
+  'status.install': 'Install app',
 
   // Landing
   'landing.title1': 'Smarter monitoring for a',
@@ -228,6 +232,14 @@ export const en = {
   'reports.count': '{n} reports',
   'reports.created': 'Reported {date}',
   'reports.noPhoto': 'No photo',
+  'reports.offline': "You're offline. New reports are saved on this phone and sent automatically when you're back online.",
+  'reports.fileMode': 'No server is connected (file mode), so new reports are kept on this device.',
+  'reports.waiting': 'Waiting to be sent: {n}',
+  'reports.allSent': 'All reports from this phone have been sent.',
+  'reports.lastSync': 'Last sent at {time}',
+  'reports.sendNow': 'Send now',
+  'reports.sending': 'Sending…',
+  'reports.failedReason': 'The server refused this report: {reason}',
 
   'form.title': 'New report',
   'form.titleLabel': 'Title',
@@ -246,7 +258,7 @@ export const en = {
   'form.submit': 'Save report',
   'form.missing': 'Please add a title and a location.',
   'form.saved': 'Report saved on this device. It will be sent when a server connection is available.',
-  'form.savedApi': 'Report saved. It is sent to the server right away; if that fails it stays "Pending sync".',
+  'form.savedApi': 'Report saved on this phone. It is sent now, or automatically as soon as you are back online.',
 
   // About page
   'about.title': 'About {brand}',
@@ -306,6 +318,7 @@ export const uz: Record<TranslationKey, string> = {
   'common.cancel': 'Bekor qilish',
   'common.loading': 'Maʼlumotlar yuklanmoqda…',
   'common.loadError': 'Maʼlumotlarni yuklab boʻlmadi.',
+  'common.loadErrorOffline': 'Siz oflaynsiz va bu qurilmada maʼlumotlarning saqlangan nusxasi hali yoʻq. Bir marta internetga ulaning, keyin oflayn ishlaydi.',
   'common.all': 'Hammasi',
   'common.fieldN': '{n}-dala',
   'common.ha': '{n} ga',
@@ -373,6 +386,9 @@ export const uz: Record<TranslationKey, string> = {
   'sync.synced': 'Yuborildi',
   'sync.pending': 'Yuborilishi kutilmoqda',
   'sync.failed': 'Yuborib boʻlmadi',
+  'status.offline': 'Oflayn',
+  'status.pending': '{n} ta yuborilmagan',
+  'status.install': 'Ilovani oʻrnatish',
 
   'landing.title1': 'Yashil kelajak uchun',
   'landing.title2': 'aqlli monitoring',
@@ -501,6 +517,14 @@ export const uz: Record<TranslationKey, string> = {
   'reports.count': '{n} ta xabar',
   'reports.created': 'Yuborilgan sana: {date}',
   'reports.noPhoto': 'Rasm yoʻq',
+  'reports.offline': 'Siz oflaynsiz. Yangi xabarlar shu telefonda saqlanadi va internet qaytganda avtomatik yuboriladi.',
+  'reports.fileMode': 'Server ulanmagan (fayl rejimi), shuning uchun yangi xabarlar shu qurilmada saqlanadi.',
+  'reports.waiting': 'Yuborilishi kutilmoqda: {n}',
+  'reports.allSent': 'Shu telefondagi barcha xabarlar yuborildi.',
+  'reports.lastSync': 'Oxirgi yuborish: {time}',
+  'reports.sendNow': 'Hozir yuborish',
+  'reports.sending': 'Yuborilmoqda…',
+  'reports.failedReason': 'Server bu xabarni qabul qilmadi: {reason}',
 
   'form.title': 'Yangi xabar',
   'form.titleLabel': 'Sarlavha',
@@ -519,7 +543,7 @@ export const uz: Record<TranslationKey, string> = {
   'form.submit': 'Xabarni saqlash',
   'form.missing': 'Iltimos, sarlavha va joylashuvni kiriting.',
   'form.saved': 'Xabar ushbu qurilmada saqlandi. Server bilan aloqa boʻlganda yuboriladi.',
-  'form.savedApi': 'Xabar saqlandi va darhol serverga yuboriladi; yuborib boʻlmasa, "Yuborilishi kutilmoqda" holatida qoladi.',
+  'form.savedApi': 'Xabar shu telefonda saqlandi. Hozir yoki internet qaytishi bilan avtomatik yuboriladi.',
 
   'about.title': '{brand} haqida',
   'about.lead': 'Qashqadaryo viloyatida qishloq xoʻjaligi monitoringi va qishloq barqarorligi uchun Yerni kuzatish platformasi.',

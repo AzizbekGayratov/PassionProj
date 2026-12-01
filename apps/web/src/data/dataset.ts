@@ -1,5 +1,5 @@
 // Turns raw data into what the pages show: per-field summaries, current alerts and a
-// history of alert changes. Works the same for demo files and (Phase 2) the API.
+// history of alert changes. Works the same for demo files and the API.
 import { ALERT_SETTINGS, assessField, type Assessment } from './alerts'
 import type { Device, Field, IrrigationEvent, Level, Observation, RawData, Reading } from './types'
 

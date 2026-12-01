@@ -555,3 +555,79 @@ textarea {
 .map-marker__report.is-pending {
   border: 2px dashed #ffffff;
 }
+
+/* ---------- Offline / sync status ---------- */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.status-chip--offline {
+  background: rgba(138, 155, 168, 0.18);
+  border: 1px solid rgba(138, 155, 168, 0.5);
+  color: var(--text);
+}
+
+.status-chip--pending {
+  background: rgba(244, 196, 48, 0.12);
+  border: 1px dashed var(--status-watch);
+  color: var(--text);
+}
+
+.btn--small {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+}
+
+.sync-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+
+.sync-panel > svg {
+  flex: none;
+  color: var(--sky-blue);
+}
+
+.sync-panel .btn {
+  margin-left: auto;
+}
+
+.sync-panel--offline {
+  background: rgba(138, 155, 168, 0.12);
+  border-color: rgba(138, 155, 168, 0.45);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 767px) {
+  .hide-on-phone {
+    display: none;
+  }
+  .top-nav .demo-chip {
+    display: none;
+  }
+}

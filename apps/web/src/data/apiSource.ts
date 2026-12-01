@@ -4,10 +4,31 @@ import type { Assessment } from './alerts'
 import { featureToField } from './demoSource'
 import type { Device, IrrigationEvent, Observation, RawData, Reading, Report } from './types'
 
+/** An HTTP error answer from the backend (as opposed to no connection at all). */
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function getJson<T>(baseUrl: string, path: string): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`)
-  if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`)
+  if (!response.ok) throw new ApiError(response.status, `${path}: HTTP ${response.status}`)
   return (await response.json()) as T
+}
+
+/** FastAPI puts the reason in "detail" (a string, or a list of validation errors). */
+async function errorMessage(response: Response): Promise<string> {
+  try {
+    const body = await response.json()
+    if (typeof body.detail === 'string') return body.detail
+    if (Array.isArray(body.detail)) return body.detail.map((d: { loc?: string[]; msg: string }) => `${d.loc?.at(-1) ?? ''}: ${d.msg}`).join('; ')
+  } catch {
+    // not JSON
+  }
+  return `HTTP ${response.status}`
 }
 
 /** Photo paths from the API are relative ("/uploads/x.jpg"); make them absolute. */
@@ -45,6 +66,6 @@ export async function postReport(baseUrl: string, report: Report, photo: Blob | 
   for (const key of fields) form.append(key, String(report[key]))
   if (photo) form.append('photo', photo, 'photo.jpg')
   const response = await fetch(`${baseUrl}/api/reports`, { method: 'POST', body: form })
-  if (!response.ok) throw new Error(`POST /api/reports: HTTP ${response.status}`)
+  if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
   return absolutePhoto(baseUrl, (await response.json()) as Report)
 }

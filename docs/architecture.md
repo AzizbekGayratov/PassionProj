@@ -45,15 +45,55 @@ result. To stop the two from drifting apart:
    evidence included. Python's extra-precise `sum()` and its "banker's" `round()` were
    replaced by plain summation and JavaScript-style rounding to get there.
 
-## Offline (Phase 3)
+## Offline-first
 
-- A service worker caches the app shell and the data files, so the app opens without a
-  network connection.
-- New community reports are written to IndexedDB **before** any network request and show
-  a "Pending sync" badge. They are sent when the app opens, when the browser fires
-  `online`, and on a timer, then marked "Synced".
-- Satellite map tiles are only available offline if they were already loaded. The field
-  shapes and data still show.
+```mermaid
+sequenceDiagram
+    participant U as Farmer
+    participant App as Web app
+    participant IDB as IndexedDB (phone)
+    participant API as Backend
+    U->>App: Save report (maybe offline)
+    App->>IDB: store report + shrunk photo (sync_state = pending)
+    App-->>U: shows "Pending sync"
+    loop on app open, back online, app in front, every 15 s while pending
+        App->>API: POST /api/reports (same id every time)
+        alt stored
+            API-->>App: 201 + stored report
+            App->>IDB: mark synced, drop photo blob
+        else refused (4xx)
+            App->>IDB: mark failed + reason (no more retries)
+        else no connection / 5xx
+            App->>App: keep pending, try later
+        end
+    end
+```
+
+**The app itself** (`vite-plugin-pwa`, config in `apps/web/vite.config.ts`):
+
+- The service worker stores the app shell on install: HTML, JS (which in file mode
+  includes the demo data), CSS and icons. The app opens with no network at all, on any
+  page URL.
+- API reads use *network first*: fresh data when online, the last copy when offline.
+- Recently viewed satellite tiles, report photos and the font are cached as you use them.
+  There is no bulk tile download (Esri's terms don't allow it), so an area you never
+  looked at stays blank offline. The field shapes and all data still show.
+- New versions install themselves (`registerType: 'autoUpdate'`).
+- The service worker only runs in a build (`npm run build` + `npm run preview`), and only
+  on `localhost` or HTTPS.
+
+**Reports** (`src/data/outbox.ts`, `src/data/sync.ts`):
+
+- A new report is written to IndexedDB **before** any network request, so closing the
+  page or losing signal can't lose it. The photo is shrunk first (≤ 1280 px JPEG).
+- Sync is safe to repeat: the phone creates the report id, and the backend keeps one
+  copy per id.
+- The app asks the browser for persistent storage, so the phone doesn't clear it when
+  low on space.
+- iPhones have no Background Sync, so sending happens while the app is open. That is
+  also why the app retries on open and when it is brought to the front.
+- Once the server's list contains a sent report, the phone's copy is deleted.
+- File mode has no server, so reports stay on the phone (still saved, still listed).
 
 ## Live sensors (Phase 4)
 

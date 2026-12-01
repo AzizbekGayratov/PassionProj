@@ -1,10 +1,11 @@
-import { Info, Map, MessageSquareWarning, Sprout } from 'lucide-react'
+import { CloudUpload, Download, Info, Map, MessageSquareWarning, Sprout, WifiOff } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { brand } from '../brand'
 import { API_URL, USES_API } from '../data/source'
 import { useData } from '../data/useData'
 import { useI18n } from '../i18n/i18n'
 import type { Lang } from '../i18n/translations'
+import { promptInstall, useCanInstall } from '../pwa/install'
 import { BrandMark, DemoChip } from './Bits'
 
 function LanguageToggle() {
@@ -18,6 +19,32 @@ function LanguageToggle() {
         </button>
       ))}
     </div>
+  )
+}
+
+/** Offline / "n to send" chips and the Install button. */
+function StatusTools() {
+  const { t } = useI18n()
+  const { sync } = useData()
+  const canInstall = useCanInstall()
+  return (
+    <>
+      {!sync.online && (
+        <span className="status-chip status-chip--offline" role="status">
+          <WifiOff aria-hidden size={14} /> {t('status.offline')}
+        </span>
+      )}
+      {sync.pending > 0 && (
+        <Link to="/reports" className="status-chip status-chip--pending">
+          <CloudUpload aria-hidden size={14} /> {t('status.pending', { n: sync.pending })}
+        </Link>
+      )}
+      {canInstall && (
+        <button type="button" className="btn btn--secondary btn--small" onClick={() => void promptInstall()}>
+          <Download aria-hidden size={14} /> <span className="hide-on-phone">{t('status.install')}</span>
+        </button>
+      )}
+    </>
   )
 }
 
@@ -37,6 +64,7 @@ function TopNav() {
         <NavLink to="/about">{t('nav.about')}</NavLink>
       </nav>
       <div className="top-nav__tools">
+        <StatusTools />
         <DemoChip show={dataset.hasDemo} />
         <LanguageToggle />
       </div>

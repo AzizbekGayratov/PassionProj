@@ -87,6 +87,11 @@ API docs: http://localhost:8000/docs.
 | About | Mission, how it works, research basis, roadmap, data honesty, team |
 
 Every page works in English and Uzbek (EN / UZ toggle in the top bar).
+
+**Works offline and installs like an app.** Reports are saved on the phone first and sent
+automatically when the connection is back ("Pending sync" → sent). The app opens without a
+network and can be installed to the home screen. How to test it:
+[docs/setup.md](docs/setup.md#installable-app-and-offline-mode).
 The paper link is set in [`apps/web/src/config.ts`](apps/web/src/config.ts).
 
 ## Screenshots

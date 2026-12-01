@@ -34,7 +34,8 @@ Open http://localhost:5173. Other commands:
 | Command | What it does |
 |---|---|
 | `npm run build` | Type-check and build to `apps/web/dist` |
-| `npm run preview` | Serve the built app (needed to test the PWA / offline mode) |
+| `npm run build:api` | Same, but the built app reads from the backend |
+| `npm run preview` | Serve the built app on port 4173 (needed to test install / offline mode) |
 | `npm run lint` | ESLint |
 | `npm test` | Alert-rule tests (shared cases, demo data story, identical to the Python rule) |
 
@@ -91,6 +92,47 @@ which data source is active. New reports are sent to the backend and lose their
 Both modes use the same alert rule; `npm test` and `pytest` prove they give identical
 results.
 
+## Installable app and offline mode
+
+The service worker (offline support, "Install app") only runs in a production build,
+served from `localhost` or HTTPS. With the backend running:
+
+```powershell
+cd apps/web
+npm run build:api
+npm run preview
+```
+
+Open http://localhost:4173 (use `npm run build` instead of `build:api` for file mode).
+
+**Test offline:**
+
+1. Open the app once while online, then reload once, so the data is cached too.
+2. In Chrome DevTools → *Network*, tick **Offline** (or stop both servers).
+3. Reload: the app still opens on any page, with the last data.
+4. Create a report: it shows **Pending sync** and the top bar shows **1 to send**.
+5. Close the tab and open it again: the report is still there.
+6. Untick *Offline* (or start the backend again): within ~15 s it is sent and the badge
+   disappears.
+
+**Install:** in Chrome/Edge an **Install app** button appears in the top bar. On Android
+use it or the browser menu. On iPhone use Share → *Add to Home Screen*.
+
+**On a real phone:** the service worker needs HTTPS (or `localhost`). Plain
+`http://192.168.x.x` from your PC will load the app, but without offline mode or install.
+Use Chrome's USB port forwarding (`chrome://inspect` → *Port forwarding*, so the phone
+sees `localhost`), or put the built app on an HTTPS host.
+
+## Troubleshooting (Windows)
+
+- **"An Application Control policy has blocked this file … rollup.win32-x64-msvc.node"**
+  during `npm run build`: Smart App Control blocks Rollup's native binary (used by the
+  service-worker builder). `apps/web/package.json` therefore overrides `rollup` with
+  `@rollup/wasm-node`, the official WebAssembly build with the same API. If you see it
+  anyway, delete `apps/web/node_modules` and run `npm install` again.
+- **"DLL load failed while importing _util_cy"** in the backend: same cause, handled in
+  `backend/app/__init__.py` (SQLAlchemy runs in pure-Python mode).
+
 ## Simulator (Phase 4)
 
 _To be added._
@@ -98,3 +140,8 @@ _To be added._
 ## Firmware (Phase 5)
 
 _To be added._
+
+## App icons
+
+`node tools/icons/make-icons.mjs` draws the app icons (PNG) and the favicon from simple
+shapes, with no image library. Re-run it after changing the logo.

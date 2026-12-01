@@ -1,7 +1,7 @@
 // Community reports: list + filters + map, and the "New report" form.
-// Phase 1 keeps new reports in memory with a "Pending sync" badge; Phase 3 stores them in
-// IndexedDB first and syncs them, so a report survives closing the page.
-import { Camera, CircleHelp, Droplets, LocateFixed, Plus, Sprout, Trash2, Waves, Wrench, X, type LucideIcon } from 'lucide-react'
+// New reports are saved on the phone first (IndexedDB, see data/outbox.ts) and sent by
+// data/sync.ts, so a report survives closing the page or losing the connection.
+import { Camera, CircleHelp, CloudUpload, Droplets, LocateFixed, Plus, RefreshCw, Sprout, Trash2, Waves, WifiOff, Wrench, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { DemoChip } from '../components/Bits'
 import { FieldMap } from '../components/FieldMap'
@@ -32,9 +32,45 @@ function UrgencyPill({ urgency }: { urgency: Urgency }) {
   )
 }
 
+/** Offline banner + "waiting to be sent" line with a Send now button. */
+function SyncPanel() {
+  const { t, formatDate } = useI18n()
+  const { sync } = useData()
+  if (!USES_API) {
+    return sync.pending > 0 ? <p className="sync-panel muted">{t('reports.fileMode')}</p> : null
+  }
+  return (
+    <>
+      {!sync.online && (
+        <p className="sync-panel sync-panel--offline" role="status">
+          <WifiOff aria-hidden size={18} /> {t('reports.offline')}
+        </p>
+      )}
+      {(sync.pending > 0 || sync.lastSyncedAt) && (
+        <div className="sync-panel" role="status">
+          <CloudUpload aria-hidden size={18} />
+          <span>
+            {sync.pending > 0 ? t('reports.waiting', { n: sync.pending }) : t('reports.allSent')}
+            {sync.lastSyncedAt && (
+              <small className="muted"> · {t('reports.lastSync', { time: formatDate(sync.lastSyncedAt.toISOString(), true) })}</small>
+            )}
+          </span>
+          {sync.pending > 0 && (
+            <button type="button" className="btn btn--secondary btn--small" onClick={sync.syncNow} disabled={sync.syncing}>
+              <RefreshCw aria-hidden size={14} className={sync.syncing ? 'spin' : ''} /> {sync.syncing ? t('reports.sending') : t('reports.sendNow')}
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
 function ReportCard({ report }: { report: Report }) {
   const { t, formatDate } = useI18n()
+  const { sync } = useData()
   const Icon = CATEGORY_ICON[report.category]
+  const refusal = sync.errors[report.id]
   return (
     <article className="report-card glass">
       <div className="report-card__thumb">
@@ -46,6 +82,7 @@ function ReportCard({ report }: { report: Report }) {
           {report.sync_state !== 'synced' && <span className="pill pill--pending">{t(`sync.${report.sync_state}`)}</span>}
         </div>
         <p className="report-card__desc">{report.description}</p>
+        {refusal && <p className="form-error small">{t('reports.failedReason', { reason: refusal })}</p>}
         <div className="report-card__meta">
           <span className="pill">
             <Icon aria-hidden size={13} /> {t(`category.${report.category}`)}
@@ -235,6 +272,8 @@ export function ReportsPage() {
           <Plus size={18} aria-hidden /> {t('reports.new')}
         </button>
       </header>
+
+      <SyncPanel />
 
       {savedMessage && (
         <p className="toast" role="status">

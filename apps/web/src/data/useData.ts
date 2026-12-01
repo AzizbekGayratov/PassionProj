@@ -4,13 +4,24 @@ import type { Report } from './types'
 
 export interface DataState {
   dataset: Dataset
-  /** Demo reports plus any reports created on this device. Newest first. */
+  /** Server/demo reports plus reports created on this phone. Newest first. */
   reports: Report[]
-  /** Adds a report (shown at once as "Pending sync") and sends it to the backend if there is one. */
-  addReport: (report: Report, photo: Blob | null) => Promise<void>
+  /** Saves a report on this phone (IndexedDB), then tries to send it. */
+  addReport: (report: Report, photo: File | null) => Promise<void>
   /** The field the user last looked at (used by the mobile "Field" tab). */
   selectedFieldId: string | null
   setSelectedFieldId: (id: string | null) => void
+  /** Offline-first sync status. */
+  sync: {
+    online: boolean
+    pending: number
+    failed: number
+    syncing: boolean
+    lastSyncedAt: Date | null
+    /** Why a report was refused, by report id. */
+    errors: Record<string, string>
+    syncNow: () => void
+  }
 }
 
 export const DataContext = createContext<DataState | null>(null)
