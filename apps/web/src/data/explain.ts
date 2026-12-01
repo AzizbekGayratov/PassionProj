@@ -26,8 +26,9 @@ export function explainAssessment(a: Assessment, { t, formatDate, formatNumber }
   }
 
   if (e.days_since_irrigation === null) reasons.push(t('reason.noIrrigation'))
-  else if (a.checks.irrigated_recently && a.checks.satellite_anomaly) reasons.push(t('reason.irrigatedRecently', { days: e.days_since_irrigation }))
-  else reasons.push(t('reason.lastIrrigation', { days: e.days_since_irrigation }))
+  else if (a.checks.irrigated_recently && a.checks.satellite_anomaly)
+    reasons.push(e.days_since_irrigation === 0 ? t('reason.irrigatedToday') : t('reason.irrigatedRecently', { days: e.days_since_irrigation }))
+  else reasons.push(e.days_since_irrigation === 0 ? t('reason.lastIrrigationToday') : t('reason.lastIrrigation', { days: e.days_since_irrigation }))
 
   const recommendation =
     a.level === 'inspect'

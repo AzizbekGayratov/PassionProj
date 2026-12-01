@@ -203,7 +203,7 @@ export function FieldPage() {
           <dd className="metric-tiles__date">
             <Droplets aria-hidden size={18} /> {lastIrrigation ? formatDate(lastIrrigation) : '—'}
           </dd>
-          <small>{e.days_since_irrigation !== null ? t('common.daysAgo', { n: e.days_since_irrigation }) : ''}</small>
+          <small>{e.days_since_irrigation === null ? '' : e.days_since_irrigation === 0 ? t('common.today') : t('common.daysAgo', { n: e.days_since_irrigation })}</small>
         </div>
       </dl>
 

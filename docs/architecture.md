@@ -95,7 +95,24 @@ sequenceDiagram
 - Once the server's list contains a sent report, the phone's copy is deleted.
 - File mode has no server, so reports stay on the phone (still saved, still listed).
 
-## Live sensors (Phase 4)
+## Live sensors
 
-The simulator (and later the ESP32) posts readings to `/api/ingest`. The web app polls
-the API every few seconds in API mode, so the map and the field page update live.
+```mermaid
+flowchart LR
+    SIM["Simulator / ESP32<br/>one reading per device"] -->|"POST /api/ingest<br/>(batch, token)"| API["Backend<br/>stores reading (source = device's source)<br/>soil jump ≥ 6 % → irrigation event"]
+    WEB["Web app (API mode)<br/>every 5 s while visible"] -->|"GET readings?since=newest,<br/>devices, irrigation, alerts"| API
+    API --> WEB
+```
+
+- The web app only asks for readings newer than the newest it has, plus the small lists
+  (devices, irrigation, alerts), then recomputes the pages (~40 ms). It doesn't poll while
+  the tab is hidden or the phone is offline. A **Live** chip shows while readings arrive.
+- Polling every 5 s is simpler than WebSockets and plenty for sensors that report every
+  few minutes. Switching later wouldn't change the rest of the app.
+- **Demo clock:** the simulator continues each device from its last stored reading, one
+  demo hour per tick, so live data carries on from the demo season (30 Sep 2026) instead
+  of jumping to today's date.
+- **Irrigation from the sensor:** a soil-moisture rise of 6 percentage points or more
+  between two readings is stored as an irrigation event (`source: sensor_inferred`).
+  That's how a field can drop from *Inspection recommended* to *Watch* live, with no
+  farmer input.

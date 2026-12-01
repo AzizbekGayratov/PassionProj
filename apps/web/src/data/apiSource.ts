@@ -58,6 +58,25 @@ export async function loadApiData(baseUrl: string): Promise<RawData> {
   }
 }
 
+export interface LiveUpdate {
+  readings: Reading[]
+  devices: Device[]
+  irrigation: IrrigationEvent[]
+  alerts: Assessment[]
+}
+
+/** The small, fast-changing part of the data: only readings newer than `since`, plus the
+ *  current devices, irrigation events and alerts. Polled every few seconds in API mode. */
+export async function loadLiveUpdate(baseUrl: string, since: string): Promise<LiveUpdate> {
+  const [readings, devices, irrigation, alerts] = await Promise.all([
+    getJson<Reading[]>(baseUrl, `/api/readings?since=${encodeURIComponent(since)}`),
+    getJson<Device[]>(baseUrl, '/api/devices'),
+    getJson<IrrigationEvent[]>(baseUrl, '/api/irrigation'),
+    getJson<Assessment[]>(baseUrl, '/api/alerts'),
+  ])
+  return { readings, devices, irrigation, alerts }
+}
+
 /** Sends a report (and optional photo) as multipart/form-data. Safe to repeat: the
  *  backend ignores a report id it already has. */
 export async function postReport(baseUrl: string, report: Report, photo: Blob | null): Promise<Report> {

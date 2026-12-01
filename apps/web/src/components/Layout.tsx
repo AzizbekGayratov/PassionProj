@@ -1,4 +1,5 @@
 import { CloudUpload, Download, Info, Map, MessageSquareWarning, Sprout, WifiOff } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { brand } from '../brand'
 import { API_URL, USES_API } from '../data/source'
@@ -25,10 +26,22 @@ function LanguageToggle() {
 /** Offline / "n to send" chips and the Install button. */
 function StatusTools() {
   const { t } = useI18n()
-  const { sync } = useData()
+  const { sync, lastLiveUpdate } = useData()
   const canInstall = useCanInstall()
+  // "Live" while new readings keep arriving (they come every few seconds when a sensor runs).
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 5000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const live = lastLiveUpdate !== null && now - lastLiveUpdate.getTime() < 20_000
   return (
     <>
+      {live && (
+        <span className="status-chip status-chip--live" title={t('status.liveHint', { time: lastLiveUpdate.toLocaleTimeString() })}>
+          <span className="live-dot" aria-hidden /> {t('status.live')}
+        </span>
+      )}
       {!sync.online && (
         <span className="status-chip status-chip--offline" role="status">
           <WifiOff aria-hidden size={14} /> {t('status.offline')}

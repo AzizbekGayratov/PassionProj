@@ -11,6 +11,8 @@ export interface DataState {
   /** The field the user last looked at (used by the mobile "Field" tab). */
   selectedFieldId: string | null
   setSelectedFieldId: (id: string | null) => void
+  /** When new live sensor readings last arrived (API mode), or null. */
+  lastLiveUpdate: Date | null
   /** Offline-first sync status. */
   sync: {
     online: boolean

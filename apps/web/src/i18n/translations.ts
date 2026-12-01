@@ -28,7 +28,7 @@ export const en = {
   'common.fieldN': 'Field {n}',
   'common.ha': '{n} ha',
   'common.daysAgo': '{n} days ago',
-  'common.today': 'today',
+  'common.today': 'Today',
   'common.yes': 'Yes',
   'common.no': 'No',
   'common.unknown': 'Unknown',
@@ -99,6 +99,8 @@ export const en = {
   'status.offline': 'Offline',
   'status.pending': '{n} to send',
   'status.install': 'Install app',
+  'status.live': 'Live',
+  'status.liveHint': 'New sensor readings arrived at {time}',
 
   // Landing
   'landing.title1': 'Smarter monitoring for a',
@@ -199,6 +201,8 @@ export const en = {
   'reason.lastIrrigation': 'Last irrigation was {days} days ago.',
   'reason.irrigatedRecently': 'The field was irrigated {days} days ago, so the change may have another cause.',
   'reason.noIrrigation': 'No irrigation has been recorded for this field.',
+  'reason.irrigatedToday': 'The field was irrigated today, so the change may have another cause, and the satellite will only show the effect on the next clear image.',
+  'reason.lastIrrigationToday': 'The field was irrigated today.',
   'reason.stale': 'The latest clear satellite image is from {date}, which is too old to judge.',
   'reason.shortBaseline': 'Only {n} clear images in the previous {days} days: not enough to build a baseline.',
 
@@ -323,7 +327,7 @@ export const uz: Record<TranslationKey, string> = {
   'common.fieldN': '{n}-dala',
   'common.ha': '{n} ga',
   'common.daysAgo': '{n} kun oldin',
-  'common.today': 'bugun',
+  'common.today': 'Bugun',
   'common.yes': 'Ha',
   'common.no': 'Yoʻq',
   'common.unknown': 'Nomaʼlum',
@@ -389,6 +393,8 @@ export const uz: Record<TranslationKey, string> = {
   'status.offline': 'Oflayn',
   'status.pending': '{n} ta yuborilmagan',
   'status.install': 'Ilovani oʻrnatish',
+  'status.live': 'Jonli',
+  'status.liveHint': 'Yangi sensor oʻlchovlari {time} da keldi',
 
   'landing.title1': 'Yashil kelajak uchun',
   'landing.title2': 'aqlli monitoring',
@@ -485,6 +491,8 @@ export const uz: Record<TranslationKey, string> = {
   'reason.lastIrrigation': 'Oxirgi sugʻorish {days} kun oldin boʻlgan.',
   'reason.irrigatedRecently': 'Dala {days} kun oldin sugʻorilgan, demak oʻzgarishning boshqa sababi boʻlishi mumkin.',
   'reason.noIrrigation': 'Bu dala uchun sugʻorish qayd etilmagan.',
+  'reason.irrigatedToday': 'Dala bugun sugʻorildi, demak oʻzgarishning boshqa sababi boʻlishi mumkin; sunʼiy yoʻldosh natijani keyingi tiniq tasvirda koʻrsatadi.',
+  'reason.lastIrrigationToday': 'Dala bugun sugʻorildi.',
   'reason.stale': 'Oxirgi tiniq sunʼiy yoʻldosh tasviri {date} sanasiga tegishli, baho berish uchun juda eski.',
   'reason.shortBaseline': 'Oldingi {days} kunda faqat {n} ta tiniq tasvir bor: bazaviy daraja uchun yetarli emas.',
 

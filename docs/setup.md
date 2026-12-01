@@ -133,9 +133,20 @@ sees `localhost`), or put the built app on an HTTPS host.
 - **"DLL load failed while importing _util_cy"** in the backend: same cause, handled in
   `backend/app/__init__.py` (SQLAlchemy runs in pure-Python mode).
 
-## Simulator (Phase 4)
+## Live sensor simulator
 
-_To be added._
+With the backend running (port 8000) and the web app in API mode (`npm run dev:api`),
+start the fake detectors in a third terminal, from the repo root:
+
+```powershell
+python tools/simulator/simulate.py
+```
+
+New readings arrive every 5 s (one demo hour each), and the web app shows **Live** and
+updates the map and field pages without reloading. Press **2** to irrigate Field 3 and
+watch its alert change from *Inspection recommended* to *Watch*. Options and details:
+[tools/simulator/README.md](../tools/simulator/README.md). Reset to the clean demo
+season: `backend\.venv\Scripts\python -m app.seed --reset`.
 
 ## Firmware (Phase 5)
 
