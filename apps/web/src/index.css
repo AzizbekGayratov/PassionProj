@@ -1,0 +1,46 @@
+/* Design tokens from the project brief. Phase 1 builds the full theme on these. */
+:root {
+  --navy: #0b1f2e;
+  --deep-green: #0f5132;
+  --forest-green: #2e7d32;
+  --sage-green: #a5d6a7;
+  --sky-blue: #7bb3e6;
+  --sand-beige: #ebdcc6;
+  --accent: #3ddc84;
+
+  --status-ok: #3ddc84;
+  --status-watch: #f4c430;
+  --status-inspect: #e8590c;
+  --status-high: #d64545;
+
+  --text: #e6eef2;
+  --text-muted: #9fb3bf;
+
+  color-scheme: dark;
+  font-family: 'Poppins', system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--navy);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--navy);
+}
+
+.placeholder {
+  display: grid;
+  place-content: center;
+  min-height: 100vh;
+  padding: 16px;
+  text-align: center;
+}
+
+.placeholder h1 {
+  margin: 0;
+  color: var(--accent);
+}
+
+.placeholder p {
+  color: var(--text-muted);
+}
