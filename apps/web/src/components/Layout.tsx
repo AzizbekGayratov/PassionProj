@@ -1,7 +1,7 @@
 import { Info, Map, MessageSquareWarning, Sprout } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { brand } from '../brand'
-import { IS_DEMO } from '../data/source'
+import { API_URL, USES_API } from '../data/source'
 import { useData } from '../data/useData'
 import { useI18n } from '../i18n/i18n'
 import type { Lang } from '../i18n/translations'
@@ -23,6 +23,7 @@ function LanguageToggle() {
 
 function TopNav() {
   const { t } = useI18n()
+  const { dataset } = useData()
   return (
     <header className="top-nav">
       <Link to="/" className="top-nav__brand">
@@ -36,7 +37,7 @@ function TopNav() {
         <NavLink to="/about">{t('nav.about')}</NavLink>
       </nav>
       <div className="top-nav__tools">
-        <DemoChip show={IS_DEMO} />
+        <DemoChip show={dataset.hasDemo} />
         <LanguageToggle />
       </div>
     </header>
@@ -59,6 +60,7 @@ function BottomTabs() {
 
 export function Footer() {
   const { t } = useI18n()
+  const { dataset } = useData()
   return (
     <footer className="footer">
       <div className="footer__brand">
@@ -69,7 +71,8 @@ export function Footer() {
         </div>
       </div>
       <div className="footer__notes">
-        {IS_DEMO && <p>{t('footer.demo')}</p>}
+        {dataset.hasDemo && <p>{t('footer.demo')}</p>}
+        <p>{USES_API ? t('footer.sourceApi', { url: API_URL }) : t('footer.sourceFiles')}</p>
         <p>{t('footer.imagery')}</p>
         <p>{t('footer.license')}</p>
       </div>

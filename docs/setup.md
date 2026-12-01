@@ -36,7 +36,7 @@ Open http://localhost:5173. Other commands:
 | `npm run build` | Type-check and build to `apps/web/dist` |
 | `npm run preview` | Serve the built app (needed to test the PWA / offline mode) |
 | `npm run lint` | ESLint |
-| `npm test` | Alert-rule tests (shared test cases + the demo data story) |
+| `npm test` | Alert-rule tests (shared cases, demo data story, identical to the Python rule) |
 
 ## Demo data
 
@@ -47,9 +47,49 @@ changing the generator, then run `npm test` in `apps/web`:
 node tools/demo-data/generate.mjs
 ```
 
-## Backend (Phase 2)
+## Backend
 
-_To be added._
+First time only, from the `backend/` folder:
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+Start it (from `backend/`):
+
+```powershell
+.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+```
+
+The first start creates `backend/agrimon.db` from `/data`. Open http://localhost:8000/docs
+to try every endpoint. Tests: `.venv\Scripts\python -m pytest`. Fresh database:
+`.venv\Scripts\python -m app.seed --reset`. More in [backend/README.md](../backend/README.md).
+
+## Web app + backend together
+
+Two terminals:
+
+1. Backend as above (port 8000).
+2. Web app in API mode:
+
+```powershell
+cd apps/web
+npm run dev:api
+```
+
+`dev:api` reads `.env.api` (just `VITE_API_URL=http://localhost:8000`). The footer says
+which data source is active. New reports are sent to the backend and lose their
+"Pending sync" badge once stored.
+
+| Mode | Command | Data from | Alerts computed by |
+|---|---|---|---|
+| File mode | `npm run dev` | `/data`, bundled into the app | the web app (TypeScript) |
+| API mode | `npm run dev:api` | the backend | the backend (Python) |
+
+Both modes use the same alert rule; `npm test` and `pytest` prove they give identical
+results.
 
 ## Simulator (Phase 4)
 

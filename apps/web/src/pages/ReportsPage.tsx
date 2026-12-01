@@ -6,8 +6,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { DemoChip } from '../components/Bits'
 import { FieldMap } from '../components/FieldMap'
 import { URGENCY_COLOR } from '../components/status'
-import { IS_DEMO } from '../data/source'
 import type { Report, ReportCategory, ReportStatus, Urgency } from '../data/types'
+import { USES_API } from '../data/source'
 import { useData } from '../data/useData'
 import { useI18n } from '../i18n/i18n'
 
@@ -68,7 +68,8 @@ function NewReportForm({ onClose, onSaved }: { onClose: () => void; onSaved: () 
   const [description, setDescription] = useState('')
   const [urgency, setUrgency] = useState<Urgency>('medium')
   const [location, setLocation] = useState<[number, number] | null>(null)
-  const [photo, setPhoto] = useState<string | null>(null)
+  // The file is kept for uploading; the object URL is only for the preview.
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   // Close with Escape.
@@ -94,19 +95,20 @@ function NewReportForm({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     e.preventDefault()
     if (!title.trim() || !location) return setError(t('form.missing'))
     addReport({
-      id: `L-${Date.now()}`,
+      // Unique enough across phones: time + random part. (crypto.randomUUID needs HTTPS.)
+      id: `R-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       category,
       title: title.trim(),
       description: description.trim(),
       lat: Number(location[0].toFixed(5)),
       lon: Number(location[1].toFixed(5)),
       urgency,
-      photo,
+      photo: photo?.url ?? null,
       status: 'reported',
       created_at: new Date().toISOString(),
       sync_state: 'pending',
       source: 'device',
-    })
+    }, photo?.file ?? null)
     onSaved()
   }
 
@@ -172,7 +174,7 @@ function NewReportForm({ onClose, onSaved }: { onClose: () => void; onSaved: () 
           <span className="field-label-text">{t('form.photo')}</span>
           {photo ? (
             <div className="photo-preview">
-              <img src={photo} alt="" />
+              <img src={photo.url} alt="" />
               <button type="button" className="btn btn--ghost" onClick={() => setPhoto(null)}>
                 <Trash2 size={16} aria-hidden /> {t('form.removePhoto')}
               </button>
@@ -186,7 +188,7 @@ function NewReportForm({ onClose, onSaved }: { onClose: () => void; onSaved: () 
                 capture="environment"
                 onChange={(e) => {
                   const file = e.target.files?.[0]
-                  if (file) setPhoto(URL.createObjectURL(file))
+                  if (file) setPhoto({ file, url: URL.createObjectURL(file) })
                 }}
               />
             </label>
@@ -236,7 +238,7 @@ export function ReportsPage() {
 
       {savedMessage && (
         <p className="toast" role="status">
-          {t('form.saved')}
+          {t(USES_API ? 'form.savedApi' : 'form.saved')}
           <button type="button" className="icon-btn" onClick={() => setSavedMessage(false)} aria-label={t('common.close')}>
             <X size={14} />
           </button>
@@ -267,7 +269,7 @@ export function ReportsPage() {
           </select>
         </label>
         <span className="muted reports-filters__count">{t('reports.count', { n: visible.length })}</span>
-        <DemoChip show={IS_DEMO} />
+        <DemoChip show={dataset.hasDemo} />
       </div>
 
       <div className="reports-layout">

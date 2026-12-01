@@ -10,7 +10,6 @@ import { TimeSeriesChart, type SeriesPoint } from '../components/TimeSeriesChart
 import { ALERT_SETTINGS } from '../data/alerts'
 import type { FieldSummary } from '../data/dataset'
 import { explainAssessment } from '../data/explain'
-import { IS_DEMO } from '../data/source'
 import { useData } from '../data/useData'
 import { useI18n } from '../i18n/i18n'
 
@@ -178,7 +177,7 @@ export function FieldPage() {
         </div>
         <div className="field-header__status">
           <StatusBadge level={assessment.level} size="lg" />
-          <DemoChip show={IS_DEMO} />
+          <DemoChip show={dataset.hasDemo} />
         </div>
       </header>
       <p className="muted small">{t('common.dataAsOf', { date: formatDate(dataset.asOf) })}</p>

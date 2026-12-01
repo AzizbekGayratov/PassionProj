@@ -6,7 +6,8 @@ export interface DataState {
   dataset: Dataset
   /** Demo reports plus any reports created on this device. Newest first. */
   reports: Report[]
-  addReport: (report: Report) => void
+  /** Adds a report (shown at once as "Pending sync") and sends it to the backend if there is one. */
+  addReport: (report: Report, photo: Blob | null) => Promise<void>
   /** The field the user last looked at (used by the mobile "Field" tab). */
   selectedFieldId: string | null
   setSelectedFieldId: (id: string | null) => void

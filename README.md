@@ -62,6 +62,20 @@ npm run dev
 Then open http://localhost:5173. With no backend configured, the app runs entirely on the
 demo files in `data/`. `npm test` checks the alert rule.
 
+With the backend (Python 3.11+; first-time setup in [backend/README.md](backend/README.md)):
+
+```powershell
+cd backend
+.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+```
+
+```powershell
+cd apps/web
+npm run dev:api
+```
+
+API docs: http://localhost:8000/docs.
+
 ## What's in the app
 
 | Page | What it shows |

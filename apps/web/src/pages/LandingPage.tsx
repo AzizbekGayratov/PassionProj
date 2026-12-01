@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { DemoChip } from '../components/Bits'
 import { HeroVisual } from '../components/HeroVisual'
 import { Footer } from '../components/Layout'
-import { IS_DEMO } from '../data/source'
 import { useData } from '../data/useData'
 import { useI18n } from '../i18n/i18n'
 
@@ -67,7 +66,7 @@ export function LandingPage() {
         <div className="landing-section__head">
           <h2>{t('landing.stats.title')}</h2>
           <span className="muted small">{t('common.dataAsOf', { date: formatDate(dataset.asOf) })}</span>
-          <DemoChip show={IS_DEMO} />
+          <DemoChip show={dataset.hasDemo} />
         </div>
         <dl className="stat-row">
           {stats.map((s) => (

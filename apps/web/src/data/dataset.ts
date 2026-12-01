@@ -32,6 +32,10 @@ export interface Dataset {
   byId: Map<string, FieldSummary>
   /** Alert changes in the last HISTORY_DAYS, newest first. */
   history: AlertEvent[]
+  /** True if any value shown is demo data; the UI then shows "Demo data" labels. */
+  hasDemo: boolean
+  /** Who computed the current alerts: the backend (API mode) or this app (file mode). */
+  alertsFrom: 'backend' | 'app'
 }
 
 const HISTORY_DAYS = 60
@@ -54,9 +58,12 @@ export function buildDataset(raw: RawData): Dataset {
       device: raw.devices.find((d) => d.field_id === field.id) ?? null,
       latestReading: readings.at(-1) ?? null,
       latestClear: observations.filter((o) => o.cloud_pct <= ALERT_SETTINGS.MAX_CLOUD_PCT).at(-1) ?? null,
-      assessment: assessField({ field, observations, readings, irrigation, asOf }),
+      // API mode: use the backend's result (same rule, proven identical by alert-golden.json).
+      assessment: raw.alerts?.find((a) => a.field_id === field.id) ?? assessField({ field, observations, readings, irrigation, asOf }),
     }
   })
+  const isDemo = (item: { source: string }) => item.source === 'demo'
+  const hasDemo = [raw.fields, raw.observations, raw.readings, raw.devices].some((list) => list.some(isDemo))
 
   // History: re-run the rule for every day of the last HISTORY_DAYS and keep the changes.
   const history: AlertEvent[] = []
@@ -73,5 +80,13 @@ export function buildDataset(raw: RawData): Dataset {
   }
   history.sort((a, b) => b.date.localeCompare(a.date))
 
-  return { asOf, raw, fields, byId: new Map(fields.map((f) => [f.field.id, f])), history }
+  return {
+    asOf,
+    raw,
+    fields,
+    byId: new Map(fields.map((f) => [f.field.id, f])),
+    history,
+    hasDemo,
+    alertsFrom: raw.alerts ? 'backend' : 'app',
+  }
 }

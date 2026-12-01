@@ -10,7 +10,6 @@ import { legendFor, type ColorMode } from '../components/mapColors'
 import { LEVEL_ORDER, LEVEL_STYLE } from '../components/status'
 import { StatusBadge } from '../components/StatusBadge'
 import type { FieldSummary } from '../data/dataset'
-import { IS_DEMO } from '../data/source'
 import type { CropKey, Level } from '../data/types'
 import { useData } from '../data/useData'
 import { useI18n } from '../i18n/i18n'
@@ -67,6 +66,7 @@ function FieldList({ fields, selectedId, onSelect }: { fields: FieldSummary[]; s
 
 function SelectedFieldCard({ summary, onClose }: { summary: FieldSummary; onClose: () => void }) {
   const { t, formatDate, formatNumber } = useI18n()
+  const { dataset } = useData()
   const { field, assessment, latestClear } = summary
   const e = assessment.evidence
   return (
@@ -106,7 +106,7 @@ function SelectedFieldCard({ summary, onClose }: { summary: FieldSummary; onClos
         </div>
       </dl>
       <footer>
-        <DemoChip show={IS_DEMO} />
+        <DemoChip show={dataset.hasDemo} />
         <Link className="btn btn--primary" to={`/field/${field.id}`}>
           {t('common.viewDetails')} <ArrowRight size={16} aria-hidden />
         </Link>
@@ -163,7 +163,7 @@ export function MapPage() {
         <section className="map-panel map-panel--summary">
           <div className="map-panel__head">
             <h1 className="section-title">{t('map.summary')}</h1>
-            <DemoChip show={IS_DEMO} />
+            <DemoChip show={dataset.hasDemo} />
           </div>
           <p className="muted small">{t('common.dataAsOf', { date: formatDate(dataset.asOf) })}</p>
           <SummaryTiles fields={dataset.fields} />

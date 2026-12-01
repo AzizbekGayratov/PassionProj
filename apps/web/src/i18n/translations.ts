@@ -130,6 +130,8 @@ export const en = {
   'footer.demo': 'All numbers in this demo are generated, not measured.',
   'footer.imagery': 'Satellite imagery © Esri and its data providers.',
   'footer.license': 'Code: MIT license.',
+  'footer.sourceFiles': 'Data source: files in /data (no server).',
+  'footer.sourceApi': 'Data source: server at {url}.',
 
   // Map page
   'map.title': 'Field map',
@@ -244,6 +246,7 @@ export const en = {
   'form.submit': 'Save report',
   'form.missing': 'Please add a title and a location.',
   'form.saved': 'Report saved on this device. It will be sent when a server connection is available.',
+  'form.savedApi': 'Report saved. It is sent to the server right away; if that fails it stays "Pending sync".',
 
   // About page
   'about.title': 'About {brand}',
@@ -403,6 +406,8 @@ export const uz: Record<TranslationKey, string> = {
   'footer.demo': 'Ushbu demodagi barcha raqamlar oʻlchanmagan, sunʼiy yaratilgan.',
   'footer.imagery': 'Sunʼiy yoʻldosh tasvirlari © Esri va uning maʼlumot taʼminotchilari.',
   'footer.license': 'Kod: MIT litsenziyasi.',
+  'footer.sourceFiles': 'Maʼlumot manbai: /data fayllari (serversiz).',
+  'footer.sourceApi': 'Maʼlumot manbai: {url} serveri.',
 
   'map.title': 'Dalalar xaritasi',
   'map.layers': 'Qatlamlar',
@@ -514,6 +519,7 @@ export const uz: Record<TranslationKey, string> = {
   'form.submit': 'Xabarni saqlash',
   'form.missing': 'Iltimos, sarlavha va joylashuvni kiriting.',
   'form.saved': 'Xabar ushbu qurilmada saqlandi. Server bilan aloqa boʻlganda yuboriladi.',
+  'form.savedApi': 'Xabar saqlandi va darhol serverga yuboriladi; yuborib boʻlmasa, "Yuborilishi kutilmoqda" holatida qoladi.',
 
   'about.title': '{brand} haqida',
   'about.lead': 'Qashqadaryo viloyatida qishloq xoʻjaligi monitoringi va qishloq barqarorligi uchun Yerni kuzatish platformasi.',

@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.api
 
 # --- Node / web ---
 node_modules/

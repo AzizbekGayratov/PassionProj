@@ -20,18 +20,30 @@ flowchart LR
 
 | Mode | When | Data comes from |
 |---|---|---|
-| **Demo mode** | `VITE_API_URL` is empty | Files in `/data`, bundled into the app at build time |
-| **API mode** | `VITE_API_URL` is set | The FastAPI backend, which was seeded from the same `/data` files |
+| **File mode** (`npm run dev`) | `VITE_API_URL` is empty | Files in `/data`, bundled into the app at build time |
+| **API mode** (`npm run dev:api`) | `VITE_API_URL` is set | The FastAPI backend, which seeded its SQLite database from the same `/data` files |
 
 The pages don't know which mode is active. They call one small data layer
-(`apps/web/src/data/`), and that layer reads either the files or the API.
+(`apps/web/src/data/source.ts`), and that layer reads either the files
+(`demoSource.ts`) or the API (`apiSource.ts`). The API returns the same formats as the
+files, so both paths share the parsing code.
+
+"Demo data" labels depend on the data itself (`source: "demo"`), not on the mode: the API
+serves the demo data too, and it stays labelled.
 
 ## The alert engine
 
 The rule ([docs/data-format.md → Alert rule](data-format.md#alert-rule)) is written twice:
-in TypeScript, so demo mode works with no backend, and in Python, for the API. To stop
-the two from drifting apart, both run the same test cases from
-`data/demo/alert-cases.json` and must return the same levels.
+in TypeScript (`apps/web/src/data/alerts.ts`), so file mode works with no backend, and in
+Python (`backend/app/alerts.py`), for the API. In API mode the app shows the backend's
+result. To stop the two from drifting apart:
+
+1. Both read their settings from `data/alert-settings.json`.
+2. Both pass the hand-made cases in `data/demo/alert-cases.json`.
+3. Both reproduce `data/demo/alert-golden.json`: the Python results for every field on
+   every day of the last 60 days of the demo season (366 assessments), compared exactly,
+   evidence included. Python's extra-precise `sum()` and its "banker's" `round()` were
+   replaced by plain summation and JavaScript-style rounding to get there.
 
 ## Offline (Phase 3)
 
