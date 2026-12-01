@@ -1,0 +1,247 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SHA-001",
+        "name": null,
+        "crop": "wheat",
+        "area_ha": 18.6,
+        "village": "Shahrisabz district",
+        "refill_point_pct": 20,
+        "source": "demo"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              66.87611,
+              39.03461
+            ],
+            [
+              66.88118,
+              39.03449
+            ],
+            [
+              66.88124,
+              39.03074
+            ],
+            [
+              66.87602,
+              39.0308
+            ],
+            [
+              66.87611,
+              39.03461
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SHA-002",
+        "name": null,
+        "crop": "cotton",
+        "area_ha": 13.2,
+        "village": "Shahrisabz district",
+        "refill_point_pct": 22,
+        "source": "demo"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              66.88424,
+              39.03521
+            ],
+            [
+              66.89579,
+              39.03389
+            ],
+            [
+              66.8957,
+              39.03272
+            ],
+            [
+              66.88535,
+              39.03374
+            ],
+            [
+              66.88424,
+              39.03521
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SHA-003",
+        "name": null,
+        "crop": "maize",
+        "area_ha": 7.4,
+        "village": "Shahrisabz district",
+        "refill_point_pct": 22,
+        "source": "demo"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              66.88874,
+              39.03332
+            ],
+            [
+              66.89564,
+              39.03269
+            ],
+            [
+              66.89558,
+              39.03176
+            ],
+            [
+              66.88928,
+              39.03188
+            ],
+            [
+              66.88874,
+              39.03332
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SHA-004",
+        "name": null,
+        "crop": "cotton",
+        "area_ha": 12.9,
+        "village": "Shahrisabz district",
+        "refill_point_pct": 22,
+        "source": "demo"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              66.8816,
+              39.03056
+            ],
+            [
+              66.88865,
+              39.03011
+            ],
+            [
+              66.887,
+              39.0281
+            ],
+            [
+              66.88205,
+              39.0281
+            ],
+            [
+              66.8816,
+              39.03056
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SHA-005",
+        "name": null,
+        "crop": "vegetables",
+        "area_ha": 15.3,
+        "village": "Shahrisabz district",
+        "refill_point_pct": 24,
+        "source": "demo"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              66.89135,
+              39.03164
+            ],
+            [
+              66.89591,
+              39.0317
+            ],
+            [
+              66.89591,
+              39.0284
+            ],
+            [
+              66.8909,
+              39.02825
+            ],
+            [
+              66.89135,
+              39.03164
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SHA-006",
+        "name": null,
+        "crop": "orchard",
+        "area_ha": 20.5,
+        "village": "Shahrisabz district",
+        "refill_point_pct": 20,
+        "source": "demo"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              66.88766,
+              39.03905
+            ],
+            [
+              66.8927,
+              39.03884
+            ],
+            [
+              66.89585,
+              39.03755
+            ],
+            [
+              66.89585,
+              39.03506
+            ],
+            [
+              66.88835,
+              39.03686
+            ],
+            [
+              66.88766,
+              39.03704
+            ],
+            [
+              66.88766,
+              39.03905
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

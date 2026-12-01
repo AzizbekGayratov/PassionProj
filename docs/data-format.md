@@ -174,7 +174,9 @@ know which field it is in.
 ## Alert rule
 
 Each field is compared with **its own recent history**. There is no universal threshold
-such as "NDVI < 0.3". All numbers below are settings (one config per deployment) that
+such as "NDVI < 0.3". All numbers below are settings, stored in
+[`data/alert-settings.json`](../data/alert-settings.json) and read by both the web app and
+the backend. They are per-deployment settings that
 should be tuned to local data. They are not scientific constants.
 
 | Setting | Default | Meaning |
@@ -182,10 +184,10 @@ should be tuned to local data. They are not scientific constants.
 | `MAX_CLOUD_PCT` | 20 | Ignore images cloudier than this |
 | `BASELINE_DAYS` | 45 | Window for the field's own baseline |
 | `MIN_BASELINE_OBS` | 4 | Clear images needed in that window |
-| `MIN_STD` | 0.02 | Floor for the baseline's standard deviation, so tiny noise isn't magnified |
+| `MIN_STD` | 0.03 | Floor for the baseline's standard deviation, roughly the image-to-image noise of a field-mean NDMI, so a tiny wobble on a very flat baseline isn't magnified into an alert |
 | `Z_THRESHOLD` | −1.5 | NDMI z-score that counts as an unusual drop |
 | `SOIL_DAYS` | 3 | Days of sensor data averaged for "current" soil moisture |
-| `IRRIGATION_WINDOW_DAYS` | 10 | "Recent irrigation" means within this many days |
+| `IRRIGATION_WINDOW_DAYS` | 14 | "Recent irrigation" means within this many days (furrow irrigation here is typically every 8–14 days) |
 | `STALE_DAYS` | 15 | Older than this, the latest clear image is too old to judge |
 
 **Steps for one field on date D:**
@@ -259,7 +261,38 @@ Red `#D64545` is reserved for **high-urgency community reports**.
 
 ---
 
-## Test cases — `data/demo/alert-cases.json` (added in Phase 1)
+## Test cases — `data/demo/alert-cases.json`
 
 Small hand-made inputs with the expected `level`. The TypeScript and Python versions of
 the alert rule must both pass them.
+
+Run them with `npm test` in `apps/web` (Phase 2 adds the same check for the backend).
+
+---
+
+## Demo data generator — `tools/demo-data/generate.mjs`
+
+All demo files in `data/` except `demo/detectors.json`, `demo/reports.json` and
+`demo/alert-cases.json` are written by this script:
+
+```powershell
+node tools/demo-data/generate.mjs
+```
+
+It is deterministic (same output every run). It simulates, per field and per day, soil
+moisture (irrigation, spring rain, faster drying in summer), a water-stress build-up when
+soil is below the refill point, and crop-specific NDVI/NDMI curves with NDMI running about
+12 days ahead of NDVI. Every 5 days it writes a "Sentinel-2" observation with a cloud
+percentage. The story it produces (checked by `npm test`):
+
+| Field | Crop | Sensor | 30 Sep 2026 |
+|---|---|---|---|
+| SHA-001 | Wheat (harvested in June) | — | No anomaly |
+| SHA-002 | Cotton | DET-01 | No anomaly |
+| SHA-003 | Maize, no irrigation after 3 Sep (blocked canal reported 10 Sep) | DET-02 | **Inspection recommended** |
+| SHA-004 | Cotton | — | No anomaly |
+| SHA-005 | Vegetables, no irrigation after 7 Sep | — | **Watch** (no sensor to confirm) |
+| SHA-006 | Orchard | DET-03 (low battery) | No anomaly |
+
+To use real data, replace `fields.geojson` with your field boundaries and
+`timeseries/observations.csv` with your Earth Engine export (`source` = `Sentinel-2`).

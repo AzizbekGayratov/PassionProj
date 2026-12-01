@@ -1,0 +1,162 @@
+{
+  "_comment": "Hand-made test cases for the alert rule. The TypeScript (apps/web) and Python (backend) versions must both return expected_level for every case, using data/alert-settings.json.",
+  "cases": [
+    {
+      "name": "inspect: NDMI drop + low soil + no recent irrigation",
+      "as_of": "2026-08-31",
+      "field": { "id": "T-1", "refill_point_pct": 22 },
+      "observations": [
+        { "date": "2026-08-01", "ndmi": 0.30, "cloud_pct": 2 },
+        { "date": "2026-08-06", "ndmi": 0.31, "cloud_pct": 3 },
+        { "date": "2026-08-11", "ndmi": 0.29, "cloud_pct": 1 },
+        { "date": "2026-08-16", "ndmi": 0.30, "cloud_pct": 4 },
+        { "date": "2026-08-21", "ndmi": 0.31, "cloud_pct": 2 },
+        { "date": "2026-08-26", "ndmi": 0.30, "cloud_pct": 5 },
+        { "date": "2026-08-31", "ndmi": 0.22, "cloud_pct": 3 }
+      ],
+      "readings": [
+        { "timestamp": "2026-08-29T06:00:00Z", "soil_moisture": 16.5 },
+        { "timestamp": "2026-08-30T06:00:00Z", "soil_moisture": 16.0 },
+        { "timestamp": "2026-08-31T06:00:00Z", "soil_moisture": 15.6 }
+      ],
+      "irrigation": [{ "date": "2026-08-10" }],
+      "expected_level": "inspect"
+    },
+    {
+      "name": "watch: same NDMI drop but no ground sensor to confirm",
+      "as_of": "2026-08-31",
+      "field": { "id": "T-2", "refill_point_pct": 22 },
+      "observations": [
+        { "date": "2026-08-01", "ndmi": 0.30, "cloud_pct": 2 },
+        { "date": "2026-08-06", "ndmi": 0.31, "cloud_pct": 3 },
+        { "date": "2026-08-11", "ndmi": 0.29, "cloud_pct": 1 },
+        { "date": "2026-08-16", "ndmi": 0.30, "cloud_pct": 4 },
+        { "date": "2026-08-21", "ndmi": 0.31, "cloud_pct": 2 },
+        { "date": "2026-08-26", "ndmi": 0.30, "cloud_pct": 5 },
+        { "date": "2026-08-31", "ndmi": 0.22, "cloud_pct": 3 }
+      ],
+      "readings": [],
+      "irrigation": [{ "date": "2026-08-10" }],
+      "expected_level": "watch"
+    },
+    {
+      "name": "watch: NDMI drop and low soil, but irrigated 6 days ago",
+      "as_of": "2026-08-31",
+      "field": { "id": "T-3", "refill_point_pct": 22 },
+      "observations": [
+        { "date": "2026-08-01", "ndmi": 0.30, "cloud_pct": 2 },
+        { "date": "2026-08-06", "ndmi": 0.31, "cloud_pct": 3 },
+        { "date": "2026-08-11", "ndmi": 0.29, "cloud_pct": 1 },
+        { "date": "2026-08-16", "ndmi": 0.30, "cloud_pct": 4 },
+        { "date": "2026-08-21", "ndmi": 0.31, "cloud_pct": 2 },
+        { "date": "2026-08-26", "ndmi": 0.30, "cloud_pct": 5 },
+        { "date": "2026-08-31", "ndmi": 0.22, "cloud_pct": 3 }
+      ],
+      "readings": [
+        { "timestamp": "2026-08-30T06:00:00Z", "soil_moisture": 18.0 },
+        { "timestamp": "2026-08-31T06:00:00Z", "soil_moisture": 17.5 }
+      ],
+      "irrigation": [{ "date": "2026-08-25" }],
+      "expected_level": "watch"
+    },
+    {
+      "name": "watch: soil below refill point and no irrigation, NDMI still normal (sensor sees it first)",
+      "as_of": "2026-08-31",
+      "field": { "id": "T-4", "refill_point_pct": 22 },
+      "observations": [
+        { "date": "2026-08-01", "ndmi": 0.30, "cloud_pct": 2 },
+        { "date": "2026-08-06", "ndmi": 0.31, "cloud_pct": 3 },
+        { "date": "2026-08-11", "ndmi": 0.29, "cloud_pct": 1 },
+        { "date": "2026-08-16", "ndmi": 0.30, "cloud_pct": 4 },
+        { "date": "2026-08-21", "ndmi": 0.31, "cloud_pct": 2 },
+        { "date": "2026-08-26", "ndmi": 0.30, "cloud_pct": 5 },
+        { "date": "2026-08-31", "ndmi": 0.30, "cloud_pct": 3 }
+      ],
+      "readings": [{ "timestamp": "2026-08-31T06:00:00Z", "soil_moisture": 17.0 }],
+      "irrigation": [{ "date": "2026-08-10" }],
+      "expected_level": "watch"
+    },
+    {
+      "name": "ok: NDMI normal, soil above refill point",
+      "as_of": "2026-08-31",
+      "field": { "id": "T-5", "refill_point_pct": 22 },
+      "observations": [
+        { "date": "2026-08-01", "ndmi": 0.30, "cloud_pct": 2 },
+        { "date": "2026-08-06", "ndmi": 0.31, "cloud_pct": 3 },
+        { "date": "2026-08-11", "ndmi": 0.29, "cloud_pct": 1 },
+        { "date": "2026-08-16", "ndmi": 0.30, "cloud_pct": 4 },
+        { "date": "2026-08-21", "ndmi": 0.31, "cloud_pct": 2 },
+        { "date": "2026-08-26", "ndmi": 0.30, "cloud_pct": 5 },
+        { "date": "2026-08-31", "ndmi": 0.31, "cloud_pct": 3 }
+      ],
+      "readings": [{ "timestamp": "2026-08-31T06:00:00Z", "soil_moisture": 27.0 }],
+      "irrigation": [{ "date": "2026-08-24" }],
+      "expected_level": "ok"
+    },
+    {
+      "name": "ok: the low NDMI on the latest image is ignored because it is cloudy",
+      "as_of": "2026-08-31",
+      "field": { "id": "T-6", "refill_point_pct": 22 },
+      "observations": [
+        { "date": "2026-08-01", "ndmi": 0.30, "cloud_pct": 2 },
+        { "date": "2026-08-06", "ndmi": 0.31, "cloud_pct": 3 },
+        { "date": "2026-08-11", "ndmi": 0.29, "cloud_pct": 1 },
+        { "date": "2026-08-16", "ndmi": 0.30, "cloud_pct": 4 },
+        { "date": "2026-08-21", "ndmi": 0.31, "cloud_pct": 2 },
+        { "date": "2026-08-26", "ndmi": 0.30, "cloud_pct": 5 },
+        { "date": "2026-08-31", "ndmi": 0.08, "cloud_pct": 70 }
+      ],
+      "readings": [{ "timestamp": "2026-08-31T06:00:00Z", "soil_moisture": 26.0 }],
+      "irrigation": [{ "date": "2026-08-24" }],
+      "expected_level": "ok"
+    },
+    {
+      "name": "no_data: latest clear image is more than 15 days old",
+      "as_of": "2026-09-20",
+      "field": { "id": "T-7", "refill_point_pct": 22 },
+      "observations": [
+        { "date": "2026-08-01", "ndmi": 0.30, "cloud_pct": 2 },
+        { "date": "2026-08-06", "ndmi": 0.31, "cloud_pct": 3 },
+        { "date": "2026-08-11", "ndmi": 0.29, "cloud_pct": 1 },
+        { "date": "2026-08-16", "ndmi": 0.30, "cloud_pct": 4 },
+        { "date": "2026-08-21", "ndmi": 0.31, "cloud_pct": 2 },
+        { "date": "2026-08-26", "ndmi": 0.30, "cloud_pct": 5 },
+        { "date": "2026-08-31", "ndmi": 0.22, "cloud_pct": 3 }
+      ],
+      "readings": [],
+      "irrigation": [],
+      "expected_level": "no_data"
+    },
+    {
+      "name": "no_data: only 3 clear images in the baseline window",
+      "as_of": "2026-08-31",
+      "field": { "id": "T-8", "refill_point_pct": 22 },
+      "observations": [
+        { "date": "2026-08-11", "ndmi": 0.29, "cloud_pct": 1 },
+        { "date": "2026-08-16", "ndmi": 0.30, "cloud_pct": 64 },
+        { "date": "2026-08-21", "ndmi": 0.31, "cloud_pct": 2 },
+        { "date": "2026-08-26", "ndmi": 0.30, "cloud_pct": 5 },
+        { "date": "2026-08-31", "ndmi": 0.22, "cloud_pct": 3 }
+      ],
+      "readings": [{ "timestamp": "2026-08-31T06:00:00Z", "soil_moisture": 16.0 }],
+      "irrigation": [],
+      "expected_level": "no_data"
+    },
+    {
+      "name": "ok: a perfectly flat baseline does not turn a tiny change into an alert (MIN_STD floor)",
+      "as_of": "2026-08-31",
+      "field": { "id": "T-9", "refill_point_pct": 22 },
+      "observations": [
+        { "date": "2026-08-06", "ndmi": 0.30, "cloud_pct": 3 },
+        { "date": "2026-08-11", "ndmi": 0.30, "cloud_pct": 1 },
+        { "date": "2026-08-16", "ndmi": 0.30, "cloud_pct": 4 },
+        { "date": "2026-08-21", "ndmi": 0.30, "cloud_pct": 2 },
+        { "date": "2026-08-26", "ndmi": 0.30, "cloud_pct": 5 },
+        { "date": "2026-08-31", "ndmi": 0.29, "cloud_pct": 3 }
+      ],
+      "readings": [{ "timestamp": "2026-08-31T06:00:00Z", "soil_moisture": 25.0 }],
+      "irrigation": [{ "date": "2026-08-24" }],
+      "expected_level": "ok"
+    }
+  ]
+}

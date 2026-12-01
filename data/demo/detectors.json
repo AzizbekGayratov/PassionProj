@@ -1,0 +1,32 @@
+[
+  {
+    "id": "DET-01",
+    "field_id": "SHA-002",
+    "lat": 39.0335,
+    "lon": 66.8935,
+    "status": "online",
+    "last_seen": "2026-09-30T18:00:00Z",
+    "firmware_version": "0.1.0",
+    "source": "demo"
+  },
+  {
+    "id": "DET-02",
+    "field_id": "SHA-003",
+    "lat": 39.0323,
+    "lon": 66.8945,
+    "status": "online",
+    "last_seen": "2026-09-30T18:00:00Z",
+    "firmware_version": "0.1.0",
+    "source": "demo"
+  },
+  {
+    "id": "DET-03",
+    "field_id": "SHA-006",
+    "lat": 39.0368,
+    "lon": 66.8945,
+    "status": "low_battery",
+    "last_seen": "2026-09-30T18:00:00Z",
+    "firmware_version": "0.1.0",
+    "source": "demo"
+  }
+]
