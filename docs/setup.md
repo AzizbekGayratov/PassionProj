@@ -36,6 +36,16 @@ Open http://localhost:5173. Other commands:
 | `npm run build` | Type-check and build to `apps/web/dist` |
 | `npm run preview` | Serve the built app (needed to test the PWA / offline mode) |
 | `npm run lint` | ESLint |
+| `npm test` | Alert-rule tests (shared test cases + the demo data story) |
+
+## Demo data
+
+The time series in `data/` are generated (deterministically) by a script. Re-run it after
+changing the generator, then run `npm test` in `apps/web`:
+
+```powershell
+node tools/demo-data/generate.mjs
+```
 
 ## Backend (Phase 2)
 

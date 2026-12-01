@@ -1,0 +1,267 @@
+// Field details: status, metrics, the alert in plain language, charts, alert history.
+import { ArrowLeft, BatteryLow, BatteryMedium, CircleCheck, CircleMinus, Droplets, Radio, TriangleAlert } from 'lucide-react'
+import { useEffect } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { DemoChip, LimitationsNote } from '../components/Bits'
+import { FieldMap } from '../components/FieldMap'
+import { LEVEL_STYLE } from '../components/status'
+import { StatusBadge } from '../components/StatusBadge'
+import { TimeSeriesChart, type SeriesPoint } from '../components/TimeSeriesChart'
+import { ALERT_SETTINGS } from '../data/alerts'
+import type { FieldSummary } from '../data/dataset'
+import { explainAssessment } from '../data/explain'
+import { IS_DEMO } from '../data/source'
+import { useData } from '../data/useData'
+import { useI18n } from '../i18n/i18n'
+
+const DAY_MS = 86_400_000
+const shiftDate = (date: string, days: number) => new Date(Date.parse(date + 'T00:00:00Z') + days * DAY_MS).toISOString().slice(0, 10)
+
+/** Daily mean soil moisture from the sensor readings. */
+function dailySoil(summary: FieldSummary): SeriesPoint[] {
+  const byDay = new Map<string, number[]>()
+  for (const r of summary.readings) {
+    const day = r.timestamp.slice(0, 10)
+    byDay.set(day, [...(byDay.get(day) ?? []), r.soil_moisture])
+  }
+  return [...byDay].map(([date, values]) => ({ date, value: values.reduce((a, b) => a + b, 0) / values.length }))
+}
+
+function useFieldName() {
+  const { t } = useI18n()
+  return (summary: FieldSummary) => summary.field.name ?? t('common.fieldN', { n: Number(summary.field.id.slice(4)) })
+}
+
+function CheckRow({ active, unknown, label }: { active: boolean; unknown?: boolean; label: string }) {
+  const { t } = useI18n()
+  const Icon = unknown ? CircleMinus : active ? TriangleAlert : CircleCheck
+  return (
+    <li className={`check-row${active ? ' is-active' : ''}`}>
+      <Icon aria-hidden size={18} />
+      <span>{label}</span>
+      <strong>{unknown ? t('field.check.noSensor') : active ? t('common.yes') : t('common.no')}</strong>
+    </li>
+  )
+}
+
+function AlertPanel({ summary }: { summary: FieldSummary }) {
+  const i18n = useI18n()
+  const { t } = i18n
+  const a = summary.assessment
+  const { reasons, recommendation } = explainAssessment(a, i18n)
+  const style = LEVEL_STYLE[a.level]
+  const Icon = style.icon
+  return (
+    <section className="alert-panel glass" style={{ borderColor: style.color }}>
+      <header>
+        <Icon aria-hidden size={26} color={style.color} />
+        <h2>{t(`field.alert.${a.level}`)}</h2>
+      </header>
+      <h3 className="section-title">{t('field.why')}</h3>
+      <ul className="alert-panel__reasons">
+        {reasons.map((reason) => (
+          <li key={reason}>{reason}</li>
+        ))}
+      </ul>
+      {a.level !== 'no_data' && (
+        <>
+          <h3 className="section-title">{t('field.checks')}</h3>
+          <ul className="checks">
+            <CheckRow active={a.checks.satellite_anomaly === true} label={t('field.check.satellite')} />
+            <CheckRow active={a.checks.soil_low === true} unknown={a.checks.soil_low === null} label={t('field.check.soil')} />
+            <CheckRow active={!a.checks.irrigated_recently} label={t('field.check.irrigation', { n: ALERT_SETTINGS.IRRIGATION_WINDOW_DAYS })} />
+          </ul>
+        </>
+      )}
+      <h3 className="section-title">{t('field.recommendation')}</h3>
+      <p className="alert-panel__rec">{recommendation}</p>
+    </section>
+  )
+}
+
+function SensorCard({ summary }: { summary: FieldSummary }) {
+  const { t, formatDate, formatNumber } = useI18n()
+  const { device, latestReading: r } = summary
+  if (!device || !r) return null
+  const BatteryIcon = r.battery_pct < 25 ? BatteryLow : BatteryMedium
+  return (
+    <section className="sensor-card glass card">
+      <header>
+        <Radio aria-hidden size={18} />
+        <h2>{t('device.sensor', { id: device.id })}</h2>
+        <span className="pill">{t(`device.${device.status}`)}</span>
+      </header>
+      <dl>
+        <div><dt>{t('device.battery')}</dt><dd><BatteryIcon aria-hidden size={16} /> {r.battery_pct}%</dd></div>
+        <div><dt>{t('device.signal')}</dt><dd>{r.rssi} dBm</dd></div>
+        <div><dt>{t('device.soilTemp')}</dt><dd>{formatNumber(r.soil_temp, 1)} °C</dd></div>
+        <div><dt>{t('device.airTemp')}</dt><dd>{formatNumber(r.air_temp, 1)} °C</dd></div>
+        <div><dt>{t('device.humidity')}</dt><dd>{r.humidity}%</dd></div>
+        <div><dt>{t('device.lastSeen')}</dt><dd>{formatDate(device.last_seen, true)}</dd></div>
+      </dl>
+    </section>
+  )
+}
+
+function AlertFeed({ currentId }: { currentId: string }) {
+  const { t, formatDate } = useI18n()
+  const { dataset } = useData()
+  const name = useFieldName()
+  const events = dataset.history.slice(0, 8)
+  return (
+    <section className="glass card">
+      <h2 className="section-title">{t('field.recentAlerts')} · {t('field.recentAlerts.all')}</h2>
+      {events.length === 0 ? (
+        <p className="muted">{t('field.recentAlerts.empty')}</p>
+      ) : (
+        <ul className="feed">
+          {events.map((e) => {
+            const summary = dataset.byId.get(e.field_id)!
+            return (
+              <li key={`${e.field_id}-${e.date}`} className={e.field_id === currentId ? 'is-current' : ''}>
+                <time>{formatDate(e.date)}</time>
+                <Link to={`/field/${e.field_id}`}>{name(summary)}</Link>
+                <span className="feed__change">
+                  <StatusBadge level={e.previous} size="sm" /> → <StatusBadge level={e.level} size="sm" />
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+export function FieldPage() {
+  const { id = '' } = useParams()
+  const { dataset, setSelectedFieldId } = useData()
+  const { t, formatDate, formatNumber } = useI18n()
+  const name = useFieldName()
+  const summary = dataset.byId.get(id)
+
+  useEffect(() => {
+    if (summary) setSelectedFieldId(summary.field.id)
+  }, [summary, setSelectedFieldId])
+
+  if (!summary) {
+    return (
+      <div className="page-message">
+        <p>{t('field.notFound')}</p>
+        <Link to="/map">{t('common.backToMap')}</Link>
+      </div>
+    )
+  }
+
+  const { field, assessment, observations, irrigation, latestClear } = summary
+  const e = assessment.evidence
+  const range: [string, string] = [observations[0]?.date ?? dataset.asOf, dataset.asOf]
+  const irrigationDates = irrigation.map((i) => i.date)
+  const isCloudy = (cloud: number) => cloud > ALERT_SETTINGS.MAX_CLOUD_PCT
+  const ndvi = observations.map((o) => ({ date: o.date, value: o.ndvi, cloudy: isCloudy(o.cloud_pct) }))
+  const ndmi = observations.map((o) => ({ date: o.date, value: o.ndmi, cloudy: isCloudy(o.cloud_pct) }))
+  const soil = dailySoil(summary)
+  const lastIrrigation = irrigation.at(-1)?.date ?? null
+
+  return (
+    <div className="page field-page">
+      <Link to="/map" className="back-link">
+        <ArrowLeft size={16} aria-hidden /> {t('common.backToMap')}
+      </Link>
+
+      <header className="field-header">
+        <div>
+          <h1>{name(summary)}</h1>
+          <p className="muted">
+            {t(`crop.${field.crop}`)} · {t('common.ha', { n: formatNumber(field.area_ha, 1) })} · {field.village} · {field.id}
+          </p>
+        </div>
+        <div className="field-header__status">
+          <StatusBadge level={assessment.level} size="lg" />
+          <DemoChip show={IS_DEMO} />
+        </div>
+      </header>
+      <p className="muted small">{t('common.dataAsOf', { date: formatDate(dataset.asOf) })}</p>
+
+      <dl className="metric-tiles">
+        <div className="glass">
+          <dt>{t('metric.ndvi')}</dt>
+          <dd>{latestClear ? formatNumber(latestClear.ndvi) : '—'}</dd>
+          <small>{t('metric.ndviHint')}</small>
+        </div>
+        <div className="glass">
+          <dt>{t('metric.ndmi')}</dt>
+          <dd>{latestClear ? formatNumber(latestClear.ndmi) : '—'}</dd>
+          <small>{e.ndmi_pct_drop !== null ? t('metric.vsBaseline', { pct: (e.ndmi_pct_drop > 0 ? '−' : '+') + Math.abs(e.ndmi_pct_drop) }) : t('metric.ndmiHint')}</small>
+        </div>
+        <div className="glass">
+          <dt>{t('metric.soil')}</dt>
+          <dd>{e.soil_moisture !== null ? `${formatNumber(e.soil_moisture, 1)}%` : t('metric.noSensor')}</dd>
+          <small>{t('metric.refill', { n: field.refill_point_pct })}</small>
+        </div>
+        <div className="glass">
+          <dt>{t('metric.lastIrrigation')}</dt>
+          <dd className="metric-tiles__date">
+            <Droplets aria-hidden size={18} /> {lastIrrigation ? formatDate(lastIrrigation) : '—'}
+          </dd>
+          <small>{e.days_since_irrigation !== null ? t('common.daysAgo', { n: e.days_since_irrigation }) : ''}</small>
+        </div>
+      </dl>
+
+      <div className="field-grid">
+        <AlertPanel summary={summary} />
+        <div className="field-grid__side">
+          <div className="field-mini-map glass">
+            <FieldMap fields={dataset.fields} fitTo={[summary]} selectedId={field.id} devices={summary.device ? [summary.device] : []} showLabels={false} />
+          </div>
+          <SensorCard summary={summary} />
+        </div>
+      </div>
+
+      <div className="charts">
+        <TimeSeriesChart
+          title={t('chart.ndmi.title')}
+          points={ndmi}
+          color="#7BB3E6"
+          range={range}
+          irrigationDates={irrigationDates}
+          band={e.image_date ? { from: shiftDate(e.image_date, -ALERT_SETTINGS.BASELINE_DAYS), to: shiftDate(e.image_date, -1), label: t('chart.baseline') } : undefined}
+        />
+        {soil.length > 0 ? (
+          <TimeSeriesChart
+            title={t('chart.soil.title')}
+            points={soil}
+            color="#EBDCC6"
+            unit="%"
+            digits={1}
+            range={range}
+            irrigationDates={irrigationDates}
+            threshold={{ value: field.refill_point_pct, label: t('chart.refill') }}
+          />
+        ) : (
+          <figure className="chart glass chart--empty">
+            <figcaption className="chart__title">{t('chart.soil.title')}</figcaption>
+            <p className="muted">{t('chart.noSensor')}</p>
+          </figure>
+        )}
+        <TimeSeriesChart title={t('chart.ndvi.title')} points={ndvi} color="#A5D6A7" range={range} irrigationDates={irrigationDates} yDomain={[0, 1]} />
+      </div>
+
+      <LimitationsNote />
+      <AlertFeed currentId={field.id} />
+
+      <nav className="other-fields" aria-label={t('field.otherFields')}>
+        <h2 className="section-title">{t('field.otherFields')}</h2>
+        <div>
+          {dataset.fields
+            .filter((f) => f.field.id !== field.id)
+            .map((f) => (
+              <Link key={f.field.id} to={`/field/${f.field.id}`} className="other-fields__link">
+                {name(f)} <StatusBadge level={f.assessment.level} size="sm" />
+              </Link>
+            ))}
+        </div>
+      </nav>
+    </div>
+  )
+}

@@ -1,0 +1,90 @@
+import { Info, Map, MessageSquareWarning, Sprout } from 'lucide-react'
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import { brand } from '../brand'
+import { IS_DEMO } from '../data/source'
+import { useData } from '../data/useData'
+import { useI18n } from '../i18n/i18n'
+import type { Lang } from '../i18n/translations'
+import { BrandMark, DemoChip } from './Bits'
+
+function LanguageToggle() {
+  const { lang, setLang, t } = useI18n()
+  const options: Lang[] = ['en', 'uz']
+  return (
+    <div className="segmented" role="group" aria-label={t('nav.language')}>
+      {options.map((option) => (
+        <button key={option} type="button" aria-pressed={lang === option} onClick={() => setLang(option)}>
+          {option.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function TopNav() {
+  const { t } = useI18n()
+  return (
+    <header className="top-nav">
+      <Link to="/" className="top-nav__brand">
+        <BrandMark />
+        <span>{brand.name}</span>
+      </Link>
+      <nav className="top-nav__links" aria-label={t('nav.main')}>
+        <NavLink to="/" end>{t('nav.home')}</NavLink>
+        <NavLink to="/map">{t('nav.map')}</NavLink>
+        <NavLink to="/reports">{t('nav.reports')}</NavLink>
+        <NavLink to="/about">{t('nav.about')}</NavLink>
+      </nav>
+      <div className="top-nav__tools">
+        <DemoChip show={IS_DEMO} />
+        <LanguageToggle />
+      </div>
+    </header>
+  )
+}
+
+/** Mobile only: tab bar at the bottom of the screen. */
+function BottomTabs() {
+  const { t } = useI18n()
+  const { selectedFieldId } = useData()
+  return (
+    <nav className="bottom-tabs" aria-label={t('nav.main')}>
+      <NavLink to="/map"><Map aria-hidden size={22} />{t('nav.map')}</NavLink>
+      <NavLink to="/reports"><MessageSquareWarning aria-hidden size={22} />{t('nav.reports')}</NavLink>
+      <NavLink to={selectedFieldId ? `/field/${selectedFieldId}` : '/map'}><Sprout aria-hidden size={22} />{t('nav.field')}</NavLink>
+      <NavLink to="/about"><Info aria-hidden size={22} />{t('nav.about')}</NavLink>
+    </nav>
+  )
+}
+
+export function Footer() {
+  const { t } = useI18n()
+  return (
+    <footer className="footer">
+      <div className="footer__brand">
+        <BrandMark size={28} />
+        <div>
+          <strong>{brand.name}</strong>
+          <p>{t('footer.tagline')}</p>
+        </div>
+      </div>
+      <div className="footer__notes">
+        {IS_DEMO && <p>{t('footer.demo')}</p>}
+        <p>{t('footer.imagery')}</p>
+        <p>{t('footer.license')}</p>
+      </div>
+    </footer>
+  )
+}
+
+export function Layout() {
+  return (
+    <div className="app">
+      <TopNav />
+      <main className="app__main">
+        <Outlet />
+      </main>
+      <BottomTabs />
+    </div>
+  )
+}

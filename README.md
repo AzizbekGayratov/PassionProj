@@ -59,7 +59,21 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173. With no backend configured, the app runs entirely on the
+demo files in `data/`. `npm test` checks the alert rule.
+
+## What's in the app
+
+| Page | What it shows |
+|---|---|
+| Home | What the project does, season summary, how an alert is decided |
+| Map | Satellite map with 6 fields coloured by alert status, NDVI or NDMI change; sensors; reports; filters; fields-by-status donut; selected-field card. Phones get a map/list switch and a layers sheet |
+| Field | Status, metrics, the alert reason in plain language with the three checks, NDMI / soil moisture / NDVI charts with irrigation dates, sensor health, recent alert changes, limitations |
+| Reports | Community reports with filters and a map, plus a "New report" form (map click or GPS, photo, urgency) |
+| About | Mission, how it works, research basis, roadmap, data honesty, team |
+
+Every page works in English and Uzbek (EN / UZ toggle in the top bar).
+The paper link is set in [`apps/web/src/config.ts`](apps/web/src/config.ts).
 
 ## Screenshots
 
