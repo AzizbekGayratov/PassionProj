@@ -6,6 +6,7 @@ import { DataProvider } from './data/DataProvider.tsx'
 import { I18nProvider } from './i18n/I18nProvider.tsx'
 import './index.css'
 import './pages.css'
+import './pwa/install' // listens for the browser's install prompt as early as possible
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
