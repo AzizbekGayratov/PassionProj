@@ -116,6 +116,8 @@ class Detector:
 def load_detectors(api: str) -> list[Detector]:
     detectors = []
     for device in http_json(f"{api}/api/devices"):
+        if device["source"] != "demo" or not device["last_seen"]:
+            continue  # only the demo detectors are simulated; real ones send their own data
         since = iso(parse_ts(device["last_seen"]) - timedelta(seconds=1))
         readings = http_json(f"{api}/api/readings?field_id={device['field_id']}&since={since}")
         mine = [r for r in readings if r["device_id"] == device["id"]]

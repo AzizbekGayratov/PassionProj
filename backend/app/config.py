@@ -28,6 +28,7 @@ class Settings:
     ingest_token: str
     uploads_dir: Path
     brand_name: str
+    admin_token: str | None
 
 
 def get_settings() -> Settings:
@@ -42,4 +43,5 @@ def get_settings() -> Settings:
         ingest_token=os.environ.get("INGEST_TOKEN", "change-me"),
         uploads_dir=uploads if uploads.is_absolute() else REPO_ROOT / uploads,
         brand_name=brand["name"],
+        admin_token=os.environ.get("ADMIN_TOKEN") or None,
     )

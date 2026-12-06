@@ -20,8 +20,12 @@ from sqlmodel import Session, col, func, select
 from .alerts import assess_field, explain_en
 from .config import get_settings
 from .db import get_session, init_db
-from .models import Device, FarmField, Irrigation, Observation, Reading, Report
-from .schemas import IngestIn, ReportIn
+import math
+import secrets
+
+from .models import AlertEvent, Device, FarmField, FieldStatus, Irrigation, Observation, Reading, Report
+from .monitoring import event_dict, field_summary, now_iso, rebuild_history, refresh_fields
+from .schemas import UZ_LAT, UZ_LON, DeviceIn, FieldIn, IngestIn, IrrigationIn, ReportIn
 from .seed import seed
 
 settings = get_settings()
@@ -43,7 +47,8 @@ def iso_utc(value: datetime) -> str:
 async def lifespan(_: FastAPI):
     engine = init_db(settings.database_path)
     with Session(engine) as session:
-        seed(session)  # only seeds an empty database
+        if seed(session) or session.exec(select(FieldStatus)).first() is None:  # seeds an empty database
+            rebuild_history(session)  # stored alerts + their history for the seeded fields
     yield
 
 
@@ -126,26 +131,73 @@ def list_devices(session: SessionDep) -> list[Device]:
 
 @app.get("/api/alerts", tags=["alerts"])
 def list_alerts(session: SessionDep) -> list[dict[str, Any]]:
-    """Current assessment of every field (docs/data-format.md#alert-rule), evaluated as of the
-    latest date that has data. Includes an English reason and recommendation."""
-    observations = [o.model_dump() for o in session.exec(select(Observation)).all()]
-    readings = [r.model_dump() for r in session.exec(select(Reading)).all()]
-    irrigation = [i.model_dump() for i in session.exec(select(Irrigation)).all()]
-    dates = [o["date"] for o in observations] + [r["timestamp"][:10] for r in readings]
-    as_of = max(dates) if dates else datetime.now(UTC).date().isoformat()
-
+    """Current assessment of every field (docs/data-format.md#alert-rule), with an English
+    reason and recommendation. Stored and kept up to date by app/monitoring.py."""
     result = []
-    for f in session.exec(select(FarmField).order_by(FarmField.id)).all():
-        assessment = assess_field(
-            f.model_dump(),
-            [o for o in observations if o["field_id"] == f.id],
-            [r for r in readings if r["field_id"] == f.id],
-            [i for i in irrigation if i["field_id"] == f.id],
-            as_of,
-        )
+    for status in session.exec(select(FieldStatus).order_by(FieldStatus.field_id)).all():
+        assessment = json.loads(status.assessment_json)
         assessment["reason"], assessment["recommendation"] = explain_en(assessment)
         result.append(assessment)
     return result
+
+
+@app.get("/api/alerts/history", tags=["alerts"])
+def alert_history(
+    session: SessionDep,
+    since: Annotated[str | None, Query(description="Only changes recorded after this cursor (from /api/summary)")] = None,
+) -> list[dict[str, Any]]:
+    """Alert level changes of all fields in the last 60 days of data, newest first."""
+    query = select(AlertEvent).order_by(col(AlertEvent.date).desc(), col(AlertEvent.id).desc())
+    if since:
+        query = query.where(AlertEvent.created_at > since)
+    return [event_dict(e) for e in session.exec(query).all()]
+
+
+@app.get("/api/summary", tags=["fields"])
+def summary(
+    session: SessionDep,
+    since: Annotated[str | None, Query(description="Only fields that changed after this cursor")] = None,
+) -> dict[str, Any]:
+    """Everything the map needs, light enough for thousands of fields: outline, current
+    alert, latest image and reading, detector. Pass the returned `cursor` as `since` next
+    time to get only what changed (used for live updates)."""
+    cursor = now_iso()
+    statuses = {s.field_id: s for s in session.exec(select(FieldStatus)).all()}
+    devices = {d.field_id: d for d in session.exec(select(Device)).all()}
+    changed = [fid for fid, st in statuses.items() if since is None or st.updated_at > since]
+    fields = session.exec(select(FarmField).where(col(FarmField.id).in_(changed)).order_by(FarmField.id)).all() if changed else []
+    meta_as_of = max((json.loads(st.assessment_json)["as_of"] for st in statuses.values()), default=None)
+    return {
+        "as_of": meta_as_of,
+        "cursor": cursor,
+        "fields": [field_summary(f, statuses.get(f.id), devices.get(f.id)) for f in fields],
+        "devices": [d.model_dump() for d in devices.values()] if since is None or changed else None,
+    }
+
+
+@app.get("/api/fields/{field_id}/detail", tags=["fields"])
+def field_detail(field_id: str, session: SessionDep) -> dict[str, Any]:
+    """One field's full data for its page: images, irrigation, daily soil moisture, the
+    latest reading, the detector, the current alert and its alert history."""
+    field = session.get(FarmField, field_id)
+    if field is None:
+        raise HTTPException(404, f"unknown field {field_id}")
+    observations = session.exec(select(Observation).where(Observation.field_id == field_id).order_by(Observation.date)).all()
+    irrigation = session.exec(select(Irrigation).where(Irrigation.field_id == field_id).order_by(Irrigation.date)).all()
+    day = func.substr(Reading.timestamp, 1, 10)
+    soil_daily = session.exec(
+        select(day, func.avg(Reading.soil_moisture), func.min(Reading.source)).where(Reading.field_id == field_id).group_by(day).order_by(day)
+    ).all()
+    status = session.get(FieldStatus, field_id)
+    events = session.exec(select(AlertEvent).where(AlertEvent.field_id == field_id).order_by(col(AlertEvent.date).desc())).all()
+    device = session.exec(select(Device).where(Device.field_id == field_id)).first()
+    return {
+        **field_summary(field, status, device),
+        "observations": [o.model_dump(exclude={"id"}) for o in observations],
+        "irrigation": [i.model_dump(exclude={"id"}) for i in irrigation],
+        "soil_daily": [{"date": d, "value": round(v, 2), "source": src} for d, v, src in soil_daily],
+        "history": [event_dict(e) for e in events],
+    }
 
 
 @app.get("/api/reports", tags=["reports"])
@@ -249,6 +301,94 @@ def ingest(
     device.firmware_version = payload.firmware_version
     session.add(device)
     session.commit()
+    if stored:
+        refresh_fields(session, [device.field_id])
 
     total = session.exec(select(func.count()).select_from(Reading).where(Reading.device_id == device.id)).one()
     return {"stored": stored, "skipped": len(payload.readings) - stored, "irrigation_detected": irrigations, "device_total": total}
+
+
+# ---------------------------------------------------------------- registering fields, irrigation, detectors
+
+DEFAULT_REFILL_PCT = {"wheat": 20, "cotton": 22, "maize": 22, "vegetables": 24, "orchard": 20, "alfalfa": 22, "other": 22}
+MAX_FIELD_HA = 2000
+
+
+def _area_ha(ring: list[tuple[float, float]]) -> float:
+    """Polygon area on a local flat projection (accurate enough for single fields)."""
+    lat0 = math.radians(sum(p[1] for p in ring) / len(ring))
+    pts = [(lon * 111_320 * math.cos(lat0), lat * 110_540) for lon, lat in ring]
+    twice = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]))
+    return abs(twice) / 2 / 10_000
+
+
+@app.post("/api/fields", tags=["fields"], status_code=201)
+def register_field(payload: FieldIn, session: SessionDep) -> dict[str, Any]:
+    """Registers a field drawn on the map (anywhere in Uzbekistan). Its satellite history is
+    added by the satellite job; until then it shows "No recent clear image"."""
+    ring = [tuple(p) for p in payload.boundary.coordinates[0]]
+    if len(ring) > 1 and ring[0] == ring[-1]:
+        ring = ring[:-1]  # GeoJSON repeats the first point; we store it closed below
+    if not 3 <= len(ring) <= 200:
+        raise HTTPException(422, "a field needs between 3 and 200 corner points")
+    if not all(UZ_LON[0] <= lon <= UZ_LON[1] and UZ_LAT[0] <= lat <= UZ_LAT[1] for lon, lat in ring):
+        raise HTTPException(422, "the field must be inside Uzbekistan")
+    area = _area_ha(ring)
+    if not 0.05 <= area <= MAX_FIELD_HA:
+        raise HTTPException(422, f"field area {area:.2f} ha is outside 0.05–{MAX_FIELD_HA} ha")
+
+    field = FarmField(
+        id=f"UZ-{secrets.token_hex(3).upper()}",
+        name=payload.name,
+        crop=payload.crop,
+        area_ha=round(area, 1),
+        village=payload.village,
+        refill_point_pct=payload.refill_point_pct or DEFAULT_REFILL_PCT[payload.crop],
+        source="registered",
+        boundary_json=json.dumps({"type": "Polygon", "coordinates": [[list(p) for p in ring + [ring[0]]]]}),
+    )
+    session.add(field)
+    session.commit()
+    rebuild_history(session, [field.id])
+    return field_summary(field, session.get(FieldStatus, field.id), None)
+
+
+@app.post("/api/irrigation", tags=["fields"], status_code=201)
+def report_irrigation(payload: IrrigationIn, session: SessionDep) -> dict[str, Any]:
+    """An irrigation reported by a farmer. Reporting the same field and date twice is
+    harmless (the offline queue may retry). The field's alert is updated right away."""
+    if session.get(FarmField, payload.field_id) is None:
+        raise HTTPException(404, f"unknown field {payload.field_id}")
+    day = payload.date.isoformat()
+    if day > (datetime.now(UTC).date().isoformat()):
+        raise HTTPException(422, "irrigation date is in the future")
+    existing = session.exec(select(Irrigation).where(Irrigation.field_id == payload.field_id, Irrigation.date == day)).first()
+    if existing is None:
+        session.add(Irrigation(field_id=payload.field_id, date=day, source="farmer_report"))
+        session.commit()
+        refresh_fields(session, [payload.field_id])
+    status = session.get(FieldStatus, payload.field_id)
+    return {"field_id": payload.field_id, "date": day, "source": existing.source if existing else "farmer_report", "assessment": json.loads(status.assessment_json) if status else None}
+
+
+@app.post("/api/devices", tags=["sensors"], status_code=201)
+def register_device(payload: DeviceIn, session: SessionDep, x_admin_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+    """Links a newly installed detector to a field. Needs the X-Admin-Token header
+    (ADMIN_TOKEN in .env); the endpoint is off while ADMIN_TOKEN is not set."""
+    if not settings.admin_token:
+        raise HTTPException(503, "device registration is disabled: set ADMIN_TOKEN in .env")
+    if x_admin_token != settings.admin_token:
+        raise HTTPException(401, "missing or wrong X-Admin-Token")
+    if session.get(FarmField, payload.field_id) is None:
+        raise HTTPException(404, f"unknown field {payload.field_id}")
+    if session.get(Device, payload.id) is not None:
+        raise HTTPException(409, f"device {payload.id} already exists")
+    if session.exec(select(Device).where(Device.field_id == payload.field_id)).first() is not None:
+        raise HTTPException(409, "this field already has a detector")
+    device = Device(id=payload.id, field_id=payload.field_id, lat=payload.lat, lon=payload.lon, status="offline", last_seen="", firmware_version="", source="device")
+    session.add(device)
+    session.commit()
+    session.refresh(device)
+    result = device.model_dump()
+    refresh_fields(session, [payload.field_id])
+    return result

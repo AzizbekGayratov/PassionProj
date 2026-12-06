@@ -77,7 +77,14 @@ def assess_field(
     )
 
     # 3. Ground sensor: mean soil moisture over the last SOIL_DAYS.
-    recent_soil = [r["soil_moisture"] for r in readings if 0 <= today - _day(r["timestamp"]) < settings["SOIL_DAYS"]]
+    #    Honesty rule: once a field has REAL satellite data, demo sensor readings are ignored,
+    #    so an alert never mixes real and invented data.
+    real_satellite = any(o.get("source") not in (None, "demo") for o in observations)
+    recent_soil = [
+        r["soil_moisture"]
+        for r in readings
+        if not (real_satellite and r.get("source") == "demo") and 0 <= today - _day(r["timestamp"]) < settings["SOIL_DAYS"]
+    ]
     soil_moisture = _round(_mean(recent_soil), 1) if recent_soil else None
 
     # 4. Irrigation: days since the most recent event on or before today.

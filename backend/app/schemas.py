@@ -1,6 +1,7 @@
 """Request bodies, validated by Pydantic. Bad input is rejected with HTTP 422 and a clear
 message before it reaches the database."""
 
+import datetime as dt
 from datetime import datetime
 from typing import Literal
 
@@ -41,3 +42,43 @@ class IngestIn(BaseModel):
     device_id: str = Field(min_length=1, max_length=32)
     firmware_version: str = Field(min_length=1, max_length=32)
     readings: list[SensorReadingIn] = Field(min_length=1, max_length=500)
+
+
+Crop = Literal["wheat", "cotton", "maize", "vegetables", "orchard", "alfalfa", "other"]
+
+# Uzbekistan's bounding box (with a small margin): fields outside it are refused.
+UZ_LON = (55.9, 73.2)
+UZ_LAT = (37.1, 45.6)
+
+
+class PolygonIn(BaseModel):
+    type: Literal["Polygon"]
+    # GeoJSON order: [longitude, latitude]. One outer ring; holes are not supported.
+    coordinates: list[list[tuple[float, float]]] = Field(min_length=1, max_length=1)
+
+
+class FieldIn(BaseModel):
+    """A field registered by a farmer or agronomist (drawn on the map)."""
+
+    name: str = Field(min_length=1, max_length=80)
+    crop: Crop
+    village: str = Field(default="", max_length=80)
+    boundary: PolygonIn
+    # Soil moisture (% VWC) at which this soil needs irrigation. Default by crop if omitted.
+    refill_point_pct: float | None = Field(default=None, ge=5, le=45)
+
+
+class IrrigationIn(BaseModel):
+    """An irrigation reported by a farmer (or water user association)."""
+
+    field_id: str = Field(min_length=1, max_length=32)
+    date: dt.date
+
+
+class DeviceIn(BaseModel):
+    """A real detector being installed on a field (admin only)."""
+
+    id: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_-]+$")
+    field_id: str = Field(min_length=1, max_length=32)
+    lat: float = Field(ge=UZ_LAT[0], le=UZ_LAT[1])
+    lon: float = Field(ge=UZ_LON[0], le=UZ_LON[1])

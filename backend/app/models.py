@@ -85,3 +85,38 @@ class Report(SQLModel, table=True):
     status: str
     created_at: str
     source: str
+
+
+class FieldStatus(SQLModel, table=True):
+    """The current alert of a field, stored so the map doesn't recompute every field on every
+    request. Updated by app/monitoring.py whenever the field's data changes."""
+
+    __tablename__ = "field_status"
+
+    field_id: str = Field(primary_key=True, foreign_key="field.id")
+    level: str
+    assessment_json: str
+    latest_clear_json: str  # latest cloud-free observation, or "null"
+    latest_reading_json: str  # latest sensor reading, or "null"
+    updated_at: str = Field(index=True)  # ISO time with milliseconds; lets the app ask "what changed since…"
+
+
+class AlertEvent(SQLModel, table=True):
+    """A change of a field's alert level, e.g. ok → inspect on 18 Sep."""
+
+    __tablename__ = "alert_event"
+
+    id: int | None = Field(default=None, primary_key=True)
+    field_id: str = Field(foreign_key="field.id", index=True)
+    date: str = Field(index=True)  # the data date the change happened on
+    level: str
+    previous: str
+    assessment_json: str
+    created_at: str = Field(index=True)
+
+
+class Meta(SQLModel, table=True):
+    """Small key/value store, e.g. the date the alerts were last computed for."""
+
+    key: str = Field(primary_key=True)
+    value: str
