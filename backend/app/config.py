@@ -29,6 +29,10 @@ class Settings:
     uploads_dir: Path
     brand_name: str
     admin_token: str | None
+    cdse_client_id: str | None
+    cdse_client_secret: str | None
+    satellite_update_hours: float
+    satellite_start: str
 
 
 def get_settings() -> Settings:
@@ -44,4 +48,10 @@ def get_settings() -> Settings:
         uploads_dir=uploads if uploads.is_absolute() else REPO_ROOT / uploads,
         brand_name=brand["name"],
         admin_token=os.environ.get("ADMIN_TOKEN") or None,
+        cdse_client_id=os.environ.get("CDSE_CLIENT_ID") or None,
+        cdse_client_secret=os.environ.get("CDSE_CLIENT_SECRET") or None,
+        # How often the backend fetches new Sentinel-2 images by itself (0 = never; use the command instead).
+        satellite_update_hours=float(os.environ.get("SATELLITE_UPDATE_HOURS", "12")),
+        # How far back a field's satellite history goes (the paper analysed 2023-2025).
+        satellite_start=os.environ.get("SATELLITE_START", "2023-01-01"),
     )

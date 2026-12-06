@@ -24,3 +24,10 @@ def get_session() -> Iterator[Session]:
         raise RuntimeError("init_db() has not been called")
     with Session(_engine) as session:
         yield session
+
+
+def get_engine() -> Engine:
+    """The engine, for work outside a request (e.g. the background satellite update)."""
+    if _engine is None:
+        raise RuntimeError("init_db() has not been called")
+    return _engine

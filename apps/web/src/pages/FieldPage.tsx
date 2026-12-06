@@ -214,12 +214,20 @@ export function FieldPage() {
   const e = assessment.evidence
   const observations = detail?.observations ?? []
   const irrigation = detail?.irrigation ?? []
-  const range: [string, string] = [observations[0]?.date ?? shiftDate(dataset.asOf, -180), dataset.asOf]
-  const irrigationDates = irrigation.map((i) => i.date)
+  // Charts show the last 12 months (a field may have years of Sentinel-2 history).
+  const chartStart = shiftDate(dataset.asOf, -365)
+  const firstDate = observations.find((o) => o.date >= chartStart)?.date ?? chartStart
+  const range: [string, string] = [firstDate > chartStart ? firstDate : chartStart, dataset.asOf]
+  const inRange = <T extends { date: string }>(list: T[]) => list.filter((x) => x.date >= range[0])
+  const realSatellite = observations.some((o) => o.source !== 'demo')
+  const irrigationDates = irrigation
+    .filter((i) => !(realSatellite && i.source === 'demo')) // same honesty rule as the alerts
+    .map((i) => i.date)
+    .filter((d) => d >= range[0])
   const isCloudy = (cloud: number) => cloud > ALERT_SETTINGS.MAX_CLOUD_PCT
-  const ndvi = observations.map((o) => ({ date: o.date, value: o.ndvi, cloudy: isCloudy(o.cloud_pct) }))
-  const ndmi = observations.map((o) => ({ date: o.date, value: o.ndmi, cloudy: isCloudy(o.cloud_pct) }))
-  const soil = detail?.soilDaily ?? []
+  const ndvi = inRange(observations).map((o) => ({ date: o.date, value: o.ndvi, cloudy: isCloudy(o.cloud_pct) }))
+  const ndmi = inRange(observations).map((o) => ({ date: o.date, value: o.ndmi, cloudy: isCloudy(o.cloud_pct) }))
+  const soil = inRange(detail?.soilDaily ?? [])
   const lastIrrigation = e.days_since_irrigation === null ? null : shiftDate(assessment.as_of, -e.days_since_irrigation)
   // Each chart says where its numbers come from.
   const sourceLabel = (source: string | undefined) =>

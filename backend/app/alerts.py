@@ -17,7 +17,7 @@ from typing import Any
 
 from .config import DATA_DIR
 
-SETTINGS: dict[str, float] = {
+SETTINGS: dict[str, Any] = {
     k: v for k, v in json.loads((DATA_DIR / "alert-settings.json").read_text(encoding="utf-8")).items() if not k.startswith("_")
 }
 
@@ -88,7 +88,8 @@ def assess_field(
     soil_moisture = _round(_mean(recent_soil), 1) if recent_soil else None
 
     # 4. Irrigation: days since the most recent event on or before today.
-    past = [_day(e["date"]) for e in irrigation if _day(e["date"]) <= today]
+    # (demo irrigation events are ignored on real-satellite fields, like demo sensor readings)
+    past = [_day(e["date"]) for e in irrigation if not (real_satellite and e.get("source") == "demo") and _day(e["date"]) <= today]
     days_since_irrigation = today - max(past) if past else None
     irrigated_recently = days_since_irrigation is not None and days_since_irrigation <= settings["IRRIGATION_WINDOW_DAYS"]
 
@@ -117,6 +118,9 @@ def assess_field(
             "evidence": evidence,
         }
 
+    # Outside the growing season fields are bare, dormant or under snow: the rule doesn't apply.
+    if int(as_of[5:7]) not in settings["GROWING_SEASON_MONTHS"]:
+        return result("no_data", None, "off_season")
     if latest is None or today - _day(latest["date"]) > settings["STALE_DAYS"]:
         return result("no_data", None, "stale_image")
     if len(baseline) < settings["MIN_BASELINE_OBS"]:
@@ -150,7 +154,9 @@ def explain_en(a: dict[str, Any]) -> tuple[str, str]:
     e, c = a["evidence"], a["checks"]
     days = int(SETTINGS["BASELINE_DAYS"])
     parts: list[str] = []
-    if a["no_data_reason"] == "stale_image":
+    if a["no_data_reason"] == "off_season":
+        parts.append("Outside the growing season (March-October): no alerts are given.")
+    elif a["no_data_reason"] == "stale_image":
         parts.append(f"The latest clear satellite image ({e['image_date']}) is too old to judge.")
     elif a["no_data_reason"] == "short_baseline":
         parts.append(f"Only {e['baseline_count']} clear images in the previous {days} days: not enough for a baseline.")

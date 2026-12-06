@@ -5,12 +5,13 @@
 Interactive docs: http://localhost:8000/docs
 """
 
+import asyncio
 import json
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -19,7 +20,8 @@ from sqlmodel import Session, col, func, select
 
 from .alerts import assess_field, explain_en
 from .config import get_settings
-from .db import get_session, init_db
+from . import satellite
+from .db import get_engine, get_session, init_db
 import math
 import secrets
 
@@ -43,13 +45,37 @@ def iso_utc(value: datetime) -> str:
     return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def update_satellite(field_ids: list[str] | None = None) -> None:
+    """Fetches new Sentinel-2 images (all fields, or the given ones). Runs outside requests."""
+    if not satellite.configured():
+        return
+    with Session(get_engine()) as session:
+        satellite.update_fields(session, field_ids)
+
+
+async def satellite_timer() -> None:
+    """Every SATELLITE_UPDATE_HOURS: fetch new images for every field (first run a minute after start)."""
+    await asyncio.sleep(60)
+    while True:
+        try:
+            await asyncio.to_thread(update_satellite)
+        except Exception as e:  # never let the timer die
+            print(f"[satellite] update failed: {e}")
+        await asyncio.sleep(settings.satellite_update_hours * 3600)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     engine = init_db(settings.database_path)
     with Session(engine) as session:
         if seed(session) or session.exec(select(FieldStatus)).first() is None:  # seeds an empty database
             rebuild_history(session)  # stored alerts + their history for the seeded fields
+    timer = None
+    if satellite.configured() and settings.satellite_update_hours > 0:
+        timer = asyncio.create_task(satellite_timer())
     yield
+    if timer:
+        timer.cancel()
 
 
 app = FastAPI(
@@ -323,9 +349,10 @@ def _area_ha(ring: list[tuple[float, float]]) -> float:
 
 
 @app.post("/api/fields", tags=["fields"], status_code=201)
-def register_field(payload: FieldIn, session: SessionDep) -> dict[str, Any]:
-    """Registers a field drawn on the map (anywhere in Uzbekistan). Its satellite history is
-    added by the satellite job; until then it shows "No recent clear image"."""
+def register_field(payload: FieldIn, session: SessionDep, background: BackgroundTasks) -> dict[str, Any]:
+    """Registers a field drawn on the map (anywhere in Uzbekistan). Its Sentinel-2 history
+    (from SATELLITE_START) is fetched right after, in the background; until then it is
+    "Not assessed"."""
     ring = [tuple(p) for p in payload.boundary.coordinates[0]]
     if len(ring) > 1 and ring[0] == ring[-1]:
         ring = ring[:-1]  # GeoJSON repeats the first point; we store it closed below
@@ -350,6 +377,7 @@ def register_field(payload: FieldIn, session: SessionDep) -> dict[str, Any]:
     session.add(field)
     session.commit()
     rebuild_history(session, [field.id])
+    background.add_task(update_satellite, [field.id])
     return field_summary(field, session.get(FieldStatus, field.id), None)
 
 

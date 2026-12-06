@@ -123,6 +123,34 @@ use it or the browser menu. On iPhone use Share → *Add to Home Screen*.
 Use Chrome's USB port forwarding (`chrome://inspect` → *Port forwarding*, so the phone
 sees `localhost`), or put the built app on an HTTPS host.
 
+## Real satellite data (Sentinel-2)
+
+1. Create a free account at [dataspace.copernicus.eu](https://dataspace.copernicus.eu).
+2. In the [Sentinel Hub dashboard](https://shapps.dataspace.copernicus.eu/dashboard/) →
+   *User settings* → *OAuth clients* → *Create*; copy the client id and secret.
+3. Put them in the root `.env` (never commit it):
+
+```
+CDSE_CLIENT_ID=…
+CDSE_CLIENT_SECRET=…
+```
+
+4. From `backend/`:
+
+```powershell
+.venv\Scripts\python -m app.satellite --check     # test the login
+.venv\Scripts\python -m app.satellite             # fetch new images for every field
+```
+
+The first run fetches each field's history from `SATELLITE_START` (default 2023-01-01):
+about 300 images per field, ~10 s per field. After that only new images are fetched. The
+running backend also does this by itself every `SATELLITE_UPDATE_HOURS` (default 12) and
+right after a field is registered. When a field gets real images its demo images are
+removed, and demo sensor readings / demo irrigation no longer count for its alerts.
+
+`python -m app.seed --reset` goes back to the demo data; run the satellite command again
+afterwards.
+
 ## Deploy the web app to Netlify
 
 `netlify.toml` at the repo root has everything Netlify needs: it builds `apps/web` with

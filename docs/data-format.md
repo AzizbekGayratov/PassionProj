@@ -200,6 +200,7 @@ should be tuned to local data. They are not scientific constants.
 | `SOIL_DAYS` | 3 | Days of sensor data averaged for "current" soil moisture |
 | `IRRIGATION_WINDOW_DAYS` | 14 | "Recent irrigation" means within this many days (furrow irrigation here is typically every 8–14 days) |
 | `STALE_DAYS` | 15 | Older than this, the latest clear image is too old to judge |
+| `GROWING_SEASON_MONTHS` | 3–10 | Alerts only in these months; Nov–Feb fields are bare, dormant or snow-covered |
 
 **Steps for one field on date D:**
 
@@ -222,7 +223,7 @@ should be tuned to local data. They are not scientific constants.
 | `inspect` | satellite anomaly **and** soil low **and not** irrigated recently | Inspection recommended |
 | `watch` | satellite anomaly, but no sensor, soil not low, or irrigated recently; **or** soil low and not irrigated, without a satellite anomaly | Watch |
 | `ok` | none of the above | No anomaly |
-| `no_data` | step 2 or 3 failed | No recent clear image |
+| `no_data` | outside `GROWING_SEASON_MONTHS`, or step 2 or 3 failed | Not assessed |
 
 **Alert record** (produced by the engine, not stored in `/data`):
 

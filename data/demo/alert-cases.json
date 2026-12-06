@@ -622,6 +622,129 @@
         }
       ],
       "expected_level": "inspect"
+    },
+    {
+      "name": "no_data: a clear drop in December is outside the growing season",
+      "as_of": "2026-12-05",
+      "field": {
+        "id": "T-12",
+        "refill_point_pct": 22
+      },
+      "observations": [
+        {
+          "date": "2026-11-01",
+          "ndmi": 0.3,
+          "cloud_pct": 2
+        },
+        {
+          "date": "2026-11-06",
+          "ndmi": 0.31,
+          "cloud_pct": 3
+        },
+        {
+          "date": "2026-11-11",
+          "ndmi": 0.29,
+          "cloud_pct": 1
+        },
+        {
+          "date": "2026-11-16",
+          "ndmi": 0.3,
+          "cloud_pct": 4
+        },
+        {
+          "date": "2026-11-21",
+          "ndmi": 0.31,
+          "cloud_pct": 2
+        },
+        {
+          "date": "2026-11-26",
+          "ndmi": 0.3,
+          "cloud_pct": 5
+        },
+        {
+          "date": "2026-12-05",
+          "ndmi": 0.22,
+          "cloud_pct": 3
+        }
+      ],
+      "readings": [
+        {
+          "timestamp": "2026-12-05T06:00:00Z",
+          "soil_moisture": 15.0
+        }
+      ],
+      "irrigation": [],
+      "expected_level": "no_data"
+    },
+    {
+      "name": "inspect: real data; a demo irrigation 2 days ago is ignored, so it can't hide the problem",
+      "as_of": "2026-08-31",
+      "field": {
+        "id": "T-13",
+        "refill_point_pct": 22
+      },
+      "observations": [
+        {
+          "date": "2026-08-01",
+          "ndmi": 0.3,
+          "cloud_pct": 3,
+          "source": "Sentinel-2"
+        },
+        {
+          "date": "2026-08-06",
+          "ndmi": 0.31,
+          "cloud_pct": 3,
+          "source": "Sentinel-2"
+        },
+        {
+          "date": "2026-08-11",
+          "ndmi": 0.29,
+          "cloud_pct": 3,
+          "source": "Sentinel-2"
+        },
+        {
+          "date": "2026-08-16",
+          "ndmi": 0.3,
+          "cloud_pct": 3,
+          "source": "Sentinel-2"
+        },
+        {
+          "date": "2026-08-21",
+          "ndmi": 0.31,
+          "cloud_pct": 3,
+          "source": "Sentinel-2"
+        },
+        {
+          "date": "2026-08-26",
+          "ndmi": 0.3,
+          "cloud_pct": 3,
+          "source": "Sentinel-2"
+        },
+        {
+          "date": "2026-08-31",
+          "ndmi": 0.22,
+          "cloud_pct": 3,
+          "source": "Sentinel-2"
+        }
+      ],
+      "readings": [
+        {
+          "timestamp": "2026-08-31T06:00:00Z",
+          "soil_moisture": 15,
+          "source": "device"
+        }
+      ],
+      "irrigation": [
+        {
+          "date": "2026-08-10",
+          "source": "farmer_report"
+        },
+        {
+          "date": "2026-08-29",
+          "source": "demo"
+        }
+      ],
+      "expected_level": "inspect"
     }
   ]
 }

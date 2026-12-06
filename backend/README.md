@@ -38,6 +38,7 @@ Other commands:
 | `app/models.py` | Database tables (mirror `docs/data-format.md`) |
 | `app/schemas.py` | Validation of incoming reports and device readings |
 | `app/alerts.py` | The alert rule, a line-by-line port of `apps/web/src/data/alerts.ts` |
+| `app/satellite.py` | Real Sentinel-2 NDVI/NDMI per field from Copernicus (Statistical API, cloud-masked with the SCL layer); `python -m app.satellite` |
 | `app/monitoring.py` | Stores each field's current alert and its alert history, and recomputes only fields whose data changed (or all, once per new data day) |
 | `app/seed.py` | Loads `/data` into an empty database |
 | `app/config.py` | Paths and settings from the root `.env` |

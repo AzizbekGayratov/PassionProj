@@ -11,6 +11,10 @@ _tmp = Path(tempfile.mkdtemp(prefix="agrimon-test-"))
 os.environ["DATABASE_PATH"] = str(_tmp / "test.db")
 os.environ["UPLOADS_DIR"] = str(_tmp / "uploads")
 os.environ["INGEST_TOKEN"] = "test-token"
+# Tests never call Copernicus: no satellite credentials, no satellite timer.
+os.environ["CDSE_CLIENT_ID"] = ""
+os.environ["CDSE_CLIENT_SECRET"] = ""
+os.environ["SATELLITE_UPDATE_HOURS"] = "0"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 

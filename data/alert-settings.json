@@ -1,5 +1,5 @@
 {
-  "_comment": "Settings for the alert rule (docs/data-format.md#alert-rule). Read by both the web app and the backend. Tune per deployment; these are not scientific constants.",
+  "_comment": "Settings for the alert rule (docs/data-format.md#alert-rule). Read by both the web app and the backend. Tune per deployment; these are not scientific constants. GROWING_SEASON_MONTHS: outside these months (Nov-Feb: bare, dormant or snow-covered fields) no alerts are given.",
   "MAX_CLOUD_PCT": 20,
   "BASELINE_DAYS": 45,
   "MIN_BASELINE_OBS": 4,
@@ -7,5 +7,15 @@
   "Z_THRESHOLD": -1.5,
   "SOIL_DAYS": 3,
   "IRRIGATION_WINDOW_DAYS": 14,
-  "STALE_DAYS": 15
+  "STALE_DAYS": 15,
+  "GROWING_SEASON_MONTHS": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ]
 }

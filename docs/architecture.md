@@ -78,8 +78,10 @@ in TypeScript (`apps/web/src/data/alerts.ts`), so file mode works with no backen
 Python (`backend/app/alerts.py`), for the API. In API mode the app shows the backend's
 result. To stop the two from drifting apart:
 
-0. **Honesty rule:** on a field with real satellite data, demo sensor readings are ignored,
-   so an alert never mixes real and invented data (shared test cases 10 and 11).
+0. **Honesty rule:** on a field with real satellite data, demo sensor readings and demo
+   irrigation dates are ignored, so an alert never mixes real and invented data (shared
+   test cases 10, 11 and 13). Outside the growing season (`GROWING_SEASON_MONTHS`,
+   March–October) no alerts are given at all (case 12).
 1. Both read their settings from `data/alert-settings.json`.
 2. Both pass the hand-made cases in `data/demo/alert-cases.json`.
 3. Both reproduce `data/demo/alert-golden.json`: the Python results for every field on

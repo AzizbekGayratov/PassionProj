@@ -17,7 +17,7 @@ export interface AssessmentInput {
   field: { id: string; refill_point_pct: number }
   observations: { date: string; ndmi: number; cloud_pct: number; source?: string }[]
   readings: { timestamp: string; soil_moisture: number; source?: string }[]
-  irrigation: { date: string }[]
+  irrigation: { date: string; source?: string }[]
   /** Evaluation date, YYYY-MM-DD. Data after this date is ignored. */
   asOf: string
 }
@@ -41,7 +41,7 @@ export interface Assessment {
   as_of: string
   level: Level
   /** Why the level is no_data, if it is. */
-  no_data_reason: 'stale_image' | 'short_baseline' | null
+  no_data_reason: 'off_season' | 'stale_image' | 'short_baseline' | null
   checks: {
     satellite_anomaly: boolean | null
     /** null = no ground sensor on this field. */
@@ -91,8 +91,12 @@ export function assessField(input: AssessmentInput, settings: AlertSettings = AL
     .map((r) => r.soil_moisture)
   const soilMoisture = recentSoil.length > 0 ? round(mean(recentSoil), 1) : null
 
-  // 4. Irrigation: days since the most recent event on or before today.
-  const pastIrrigation = input.irrigation.map((e) => dayNumber(e.date)).filter((d) => d <= today)
+  // 4. Irrigation: days since the most recent event on or before today (demo events are
+  //    ignored on real-satellite fields, like demo sensor readings).
+  const pastIrrigation = input.irrigation
+    .filter((e) => !(realSatellite && e.source === 'demo'))
+    .map((e) => dayNumber(e.date))
+    .filter((d) => d <= today)
   const daysSinceIrrigation = pastIrrigation.length > 0 ? today - Math.max(...pastIrrigation) : null
   const irrigatedRecently = daysSinceIrrigation !== null && daysSinceIrrigation <= settings.IRRIGATION_WINDOW_DAYS
 
@@ -119,6 +123,8 @@ export function assessField(input: AssessmentInput, settings: AlertSettings = AL
     evidence,
   })
 
+  // Outside the growing season fields are bare, dormant or under snow: the rule doesn't apply.
+  if (!settings.GROWING_SEASON_MONTHS.includes(Number(input.asOf.slice(5, 7)))) return result('no_data', null, 'off_season')
   if (!latest || today - dayNumber(latest.date) > settings.STALE_DAYS) return result('no_data', null, 'stale_image')
   if (baseline.length < settings.MIN_BASELINE_OBS) return result('no_data', null, 'short_baseline')
 

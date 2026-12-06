@@ -41,7 +41,7 @@ export const en = {
   'level.ok': 'No anomaly',
   'level.watch': 'Watch',
   'level.inspect': 'Inspection recommended',
-  'level.no_data': 'No recent clear image',
+  'level.no_data': 'Not assessed',
 
   // Crops
   'crop.wheat': 'Wheat',
@@ -179,7 +179,7 @@ export const en = {
   'field.alert.ok': 'No anomaly detected',
   'field.alert.watch': 'Watch this field',
   'field.alert.inspect': 'Inspection recommended',
-  'field.alert.no_data': 'Not enough clear images',
+  'field.alert.no_data': 'Not assessed right now',
   'field.why': 'Why',
   'field.recommendation': 'Recommendation',
   'field.checks': 'The three checks',
@@ -201,6 +201,7 @@ export const en = {
   'reason.lastIrrigation': 'Last irrigation was {days} days ago.',
   'reason.irrigatedRecently': 'The field was irrigated {days} days ago, so the change may have another cause.',
   'reason.noIrrigation': 'No irrigation has been recorded for this field.',
+  'reason.offSeason': 'It is outside the growing season (March–October): fields are bare, dormant or under snow, so no alerts are given. Satellite images keep coming in.',
   'reason.noImages': 'There are no satellite images for this field yet. They are added by the next satellite update.',
   'reason.irrigatedToday': 'The field was irrigated today, so the change may have another cause, and the satellite will only show the effect on the next clear image.',
   'reason.lastIrrigationToday': 'The field was irrigated today.',
@@ -333,7 +334,7 @@ export const en = {
   'draw.saving': "Saving…",
   'draw.needsServer': "Adding fields needs the server (API mode).",
   'draw.offline': "You are offline. Registering a field needs a connection.",
-  'draw.note': "Satellite data for a new field appears after the next satellite update; until then it shows \"No recent clear image\".",
+  'draw.note': "Satellite data for a new field is fetched right after registration (about a minute); until then it shows \"Not assessed\".",
 } as const
 
 export type TranslationKey = keyof typeof en
@@ -373,7 +374,7 @@ export const uz: Record<TranslationKey, string> = {
   'level.ok': 'Anomaliya yoʻq',
   'level.watch': 'Kuzatuvda',
   'level.inspect': 'Tekshirish tavsiya etiladi',
-  'level.no_data': 'Yaqinda tiniq tasvir yoʻq',
+  'level.no_data': 'Baholanmagan',
 
   'crop.wheat': 'Bugʻdoy',
   'crop.cotton': 'Paxta',
@@ -503,7 +504,7 @@ export const uz: Record<TranslationKey, string> = {
   'field.alert.ok': 'Anomaliya aniqlanmadi',
   'field.alert.watch': 'Bu dalani kuzatib boring',
   'field.alert.inspect': 'Tekshirish tavsiya etiladi',
-  'field.alert.no_data': 'Tiniq tasvirlar yetarli emas',
+  'field.alert.no_data': 'Hozircha baholanmaydi',
   'field.why': 'Sababi',
   'field.recommendation': 'Tavsiya',
   'field.checks': 'Uchta tekshiruv',
@@ -525,6 +526,7 @@ export const uz: Record<TranslationKey, string> = {
   'reason.lastIrrigation': 'Oxirgi sugʻorish {days} kun oldin boʻlgan.',
   'reason.irrigatedRecently': 'Dala {days} kun oldin sugʻorilgan, demak oʻzgarishning boshqa sababi boʻlishi mumkin.',
   'reason.noIrrigation': 'Bu dala uchun sugʻorish qayd etilmagan.',
+  'reason.offSeason': 'Hozir vegetatsiya davridan tashqari (mart–oktabr): dalalar boʻsh, tinim holatida yoki qor ostida, shuning uchun ogohlantirish berilmaydi. Sunʼiy yoʻldosh tasvirlari kelishda davom etadi.',
   'reason.noImages': 'Bu dala uchun hali sunʼiy yoʻldosh tasvirlari yoʻq. Ular keyingi yangilanishda qoʻshiladi.',
   'reason.irrigatedToday': 'Dala bugun sugʻorildi, demak oʻzgarishning boshqa sababi boʻlishi mumkin; sunʼiy yoʻldosh natijani keyingi tiniq tasvirda koʻrsatadi.',
   'reason.lastIrrigationToday': 'Dala bugun sugʻorildi.',
@@ -655,7 +657,7 @@ export const uz: Record<TranslationKey, string> = {
   'draw.saving': "Saqlanmoqda…",
   'draw.needsServer': "Dala qoʻshish uchun server kerak (API rejimi).",
   'draw.offline': "Siz oflaynsiz. Dalani roʻyxatga olish uchun internet kerak.",
-  'draw.note': "Yangi dala uchun sunʼiy yoʻldosh maʼlumotlari keyingi yangilanishdan keyin paydo boʻladi; ungacha \"Yaqinda tiniq tasvir yoʻq\" koʻrsatiladi.",
+  'draw.note': "Yangi dala uchun sunʼiy yoʻldosh maʼlumotlari roʻyxatdan oʻtgandan keyin darhol olinadi (taxminan bir daqiqa); ungacha \"Baholanmagan\" koʻrsatiladi.",
 }
 
 export const translations = { en, uz }

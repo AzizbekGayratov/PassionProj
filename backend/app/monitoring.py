@@ -102,9 +102,10 @@ def rebuild_history(session: Session, field_ids: list[str] | None = None) -> Non
             status.level = ""  # don't record the rebuild itself as a change
             session.add(status)
         _store_status(session, field, assessment, observations, readings, as_of)
-    meta = session.get(Meta, "alerts_as_of") or Meta(key="alerts_as_of", value=as_of)
-    meta.value = as_of
-    session.add(meta)
+    if field_ids is None:  # only a full rebuild may move the stored date; otherwise refresh_fields does it for all
+        meta = session.get(Meta, "alerts_as_of") or Meta(key="alerts_as_of", value=as_of)
+        meta.value = as_of
+        session.add(meta)
     session.commit()
 
 
