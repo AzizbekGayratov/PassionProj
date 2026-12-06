@@ -1,8 +1,8 @@
 // The main screen: satellite map with field polygons, layers, filters, summary and the
 // selected-field card. On phones it switches between a map view and a list view.
-import { ArrowRight, Layers, List, Map as MapIcon, X } from 'lucide-react'
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { ArrowRight, Layers, List, Map as MapIcon, Plus, Undo2, X } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { DemoChip } from '../components/Bits'
 import { FieldMap } from '../components/FieldMap'
 import { HealthDonut } from '../components/HealthDonut'
@@ -10,6 +10,7 @@ import { legendFor, type ColorMode } from '../components/mapColors'
 import { LEVEL_ORDER, LEVEL_STYLE } from '../components/status'
 import { StatusBadge } from '../components/StatusBadge'
 import type { FieldSummary } from '../data/dataset'
+import { USES_API } from '../data/source'
 import type { CropKey, Level } from '../data/types'
 import { useData } from '../data/useData'
 import { useI18n } from '../i18n/i18n'
@@ -19,7 +20,7 @@ function SummaryTiles({ fields }: { fields: FieldSummary[] }) {
   const { dataset } = useData()
   const ok = fields.filter((f) => f.assessment.level === 'ok').length
   const atRisk = fields.filter((f) => f.assessment.level === 'inspect' || f.assessment.level === 'watch').length
-  const devices = dataset.raw.devices
+  const devices = dataset.devices
   const online = devices.filter((d) => d.status !== 'offline').length
   return (
     <div className="summary-tiles">
@@ -46,12 +47,12 @@ function FieldList({ fields, selectedId, onSelect }: { fields: FieldSummary[]; s
   if (fields.length === 0) return <p className="muted">{t('map.noFields')}</p>
   return (
     <ul className="field-list">
-      {fields.map((f) => (
+      {fields.slice(0, 200).map((f) => (
         <li key={f.field.id}>
           <button type="button" className={f.field.id === selectedId ? 'is-selected' : ''} onClick={() => onSelect(f.field.id)}>
             <span className="field-list__swatch" style={{ background: LEVEL_STYLE[f.assessment.level].color }} aria-hidden />
             <span className="field-list__main">
-              <strong>{f.field.name ?? t('common.fieldN', { n: Number(f.field.id.slice(4)) })}</strong>
+              <strong>{f.field.name ?? t('common.fieldN', { n: Number(f.field.id.replace(/\D/g, '')) })}</strong>
               <small>
                 {t(`crop.${f.field.crop}`)} · {t('common.ha', { n: formatNumber(f.field.area_ha, 1) })} · {f.field.id}
               </small>
@@ -73,7 +74,7 @@ function SelectedFieldCard({ summary, onClose }: { summary: FieldSummary; onClos
     <section className="selected-card glass" aria-label={field.id}>
       <header>
         <div>
-          <h2>{field.name ?? t('common.fieldN', { n: Number(field.id.slice(4)) })}</h2>
+          <h2>{field.name ?? t('common.fieldN', { n: Number(field.id.replace(/\D/g, '')) })}</h2>
           <p className="muted">
             {t(`crop.${field.crop}`)} · {t('common.ha', { n: formatNumber(field.area_ha, 1) })} · {field.id}
           </p>
@@ -115,6 +116,78 @@ function SelectedFieldCard({ summary, onClose }: { summary: FieldSummary; onClos
   )
 }
 
+const CROPS: CropKey[] = ['cotton', 'wheat', 'maize', 'vegetables', 'orchard', 'alfalfa', 'other']
+
+/** "Add a field": tap corners on the map, then name it. Needs the server (API mode). */
+function NewFieldForm({ corners, onClose }: { corners: [number, number][]; onClose: () => void }) {
+  const { t } = useI18n()
+  const { addField } = useData()
+  const navigate = useNavigate()
+  const [name, setName] = useState('')
+  const [crop, setCrop] = useState<CropKey>('cotton')
+  const [village, setVillage] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    setError(null)
+    try {
+      const id = await addField({ name: name.trim(), crop, village: village.trim(), corners })
+      navigate(`/field/${id}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <form className="modal glass" role="dialog" aria-modal="true" aria-labelledby="new-field-title" onSubmit={submit} onClick={(e) => e.stopPropagation()}>
+        <header className="modal__head">
+          <h2 id="new-field-title">{t('draw.formTitle')}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
+            <X size={16} />
+          </button>
+        </header>
+        <label>
+          <span className="field-label-text">{t('draw.name')} *</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('draw.namePlaceholder')} maxLength={80} required autoFocus />
+        </label>
+        <label>
+          <span className="field-label-text">{t('map.filter.crop')}</span>
+          <select className="select" value={crop} onChange={(e) => setCrop(e.target.value as CropKey)}>
+            {CROPS.map((c) => (
+              <option key={c} value={c}>
+                {t(`crop.${c}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="field-label-text">{t('draw.village')}</span>
+          <input className="input" value={village} onChange={(e) => setVillage(e.target.value)} maxLength={80} />
+        </label>
+        <p className="muted small">{t('draw.note')}</p>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <footer className="modal__foot">
+          <button type="button" className="btn btn--ghost" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" className="btn btn--primary" disabled={saving || !name.trim()}>
+            {saving ? t('draw.saving') : t('draw.save')}
+          </button>
+        </footer>
+      </form>
+    </div>
+  )
+}
+
 export function MapPage() {
   const { t, formatDate } = useI18n()
   const { dataset, reports, selectedFieldId, setSelectedFieldId } = useData()
@@ -130,6 +203,29 @@ export function MapPage() {
   // The card is shown for the selected field; closing it hides the card only.
   // On phones it starts closed so the map is visible; tapping a field opens it.
   const [cardOpen, setCardOpen] = useState(() => !window.matchMedia('(max-width: 767px)').matches)
+  // Drawing a new field: null = not drawing; otherwise the corners tapped so far.
+  const [draft, setDraft] = useState<[number, number][] | null>(null)
+  const [draftDone, setDraftDone] = useState(false)
+  const [drawMessage, setDrawMessage] = useState<string | null>(null)
+  const { sync } = useData()
+
+  const startDrawing = () => {
+    if (!USES_API) return setDrawMessage(t('draw.needsServer'))
+    if (!sync.online) return setDrawMessage(t('draw.offline'))
+    setDrawMessage(null)
+    setCardOpen(false)
+    setDraft([])
+  }
+  const finishDrawing = () => {
+    if (!draft || draft.length < 3) return setDrawMessage(t('draw.tooFew'))
+    setDrawMessage(null)
+    setDraftDone(true)
+  }
+  const stopDrawing = () => {
+    setDraft(null)
+    setDraftDone(false)
+    setDrawMessage(null)
+  }
 
   const crops = [...new Set(dataset.fields.map((f) => f.field.crop))]
   const visible = dataset.fields.filter((f) => (crop === 'all' || f.field.crop === crop) && (status === 'all' || f.assessment.level === status))
@@ -257,12 +353,40 @@ export function MapPage() {
           fitTo={dataset.fields}
           colorMode={colorMode}
           showFields={showFields}
-          devices={showDetectors ? dataset.raw.devices : []}
+          devices={showDetectors ? dataset.devices : []}
           reports={showReports ? reports : []}
           selectedId={selected?.field.id ?? null}
-          onSelectField={select}
+          onSelectField={draft ? undefined : select}
+          onMapClick={draft && !draftDone ? (lat, lon) => setDraft([...draft, [lat, lon]]) : undefined}
+          draft={draft ?? []}
         />
-        {selected && cardOpen ? (
+        {draft ? (
+          <div className="draw-bar glass" role="status">
+            <span>{t('draw.hint')}</span>
+            <strong>{t('draw.points', { n: draft.length })}</strong>
+            <div className="draw-bar__actions">
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => setDraft(draft.slice(0, -1))} disabled={draft.length === 0}>
+                <Undo2 size={14} aria-hidden /> {t('draw.undo')}
+              </button>
+              <button type="button" className="btn btn--ghost btn--small" onClick={stopDrawing}>
+                {t('common.cancel')}
+              </button>
+              <button type="button" className="btn btn--primary btn--small" onClick={finishDrawing}>
+                {t('draw.finish')}
+              </button>
+            </div>
+            {drawMessage && <span className="form-error small">{drawMessage}</span>}
+          </div>
+        ) : (
+          <div className="draw-start">
+            <button type="button" className="btn btn--primary btn--small" onClick={startDrawing}>
+              <Plus size={14} aria-hidden /> {t('draw.start')}
+            </button>
+            {drawMessage && <span className="draw-start__msg glass small">{drawMessage}</span>}
+          </div>
+        )}
+        {draft && draftDone && <NewFieldForm corners={draft} onClose={() => setDraftDone(false)} />}
+        {draft ? null : selected && cardOpen ? (
           <SelectedFieldCard summary={selected} onClose={() => setCardOpen(false)} />
         ) : (
           <p className="map-stage__hint glass">{t('map.selectHint')}</p>

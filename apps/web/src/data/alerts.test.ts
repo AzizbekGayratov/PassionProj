@@ -17,11 +17,12 @@ describe('alert rule: shared test cases (data/demo/alert-cases.json)', () => {
 describe('TypeScript and Python give identical results (data/demo/alert-golden.json)', () => {
   // The golden file is written by the Python rule (backend: python -m tests.golden):
   // every field, every day of the last 60 days of the demo season.
-  const { fields } = buildDataset(loadDemoData())
+  const raw = loadDemoData()
   it(`matches all ${golden.length} Python assessments`, () => {
     for (const row of golden) {
-      const summary = fields.find((f) => f.field.id === row.field_id)!
-      const a = assessField({ ...summary, asOf: row.as_of })
+      const field = raw.fields.find((f) => f.id === row.field_id)!
+      const mine = <T extends { field_id: string }>(list: T[]) => list.filter((x) => x.field_id === row.field_id)
+      const a = assessField({ field, observations: mine(raw.observations), readings: mine(raw.readings), irrigation: mine(raw.irrigation), asOf: row.as_of })
       const e = a.evidence
       expect(
         { level: a.level, image_date: e.image_date, ndmi_z: e.ndmi_z, ndmi_pct_drop: e.ndmi_pct_drop, baseline_count: e.baseline_count, soil_moisture: e.soil_moisture, days_since_irrigation: e.days_since_irrigation },

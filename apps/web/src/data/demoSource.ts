@@ -8,7 +8,7 @@ import reports from '../../../../data/demo/reports.json'
 import { parseCsv } from './csv'
 import type { Device, Field, IrrigationEvent, Observation, RawData, Reading, Report } from './types'
 
-interface GeoJsonFeature {
+export interface GeoJsonFeature {
   properties: Omit<Field, 'boundary' | 'centroid'>
   geometry: { type: 'Polygon'; coordinates: [number, number][][] }
 }

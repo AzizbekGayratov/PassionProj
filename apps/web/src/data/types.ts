@@ -81,7 +81,7 @@ export interface Report {
   source: string
 }
 
-/** Everything the data source provides. */
+/** Everything in the bundled /data files (file mode). */
 export interface RawData {
   fields: Field[]
   observations: Observation[]
@@ -89,6 +89,4 @@ export interface RawData {
   irrigation: IrrigationEvent[]
   devices: Device[]
   reports: Report[]
-  /** Current alerts computed by the backend (API mode). In file mode the app computes them. */
-  alerts?: import('./alerts').Assessment[]
 }

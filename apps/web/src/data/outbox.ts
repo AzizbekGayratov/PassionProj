@@ -13,15 +13,35 @@ export interface LocalReport {
   error?: string
 }
 
-interface OutboxSchema extends DBSchema {
-  reports: { key: string; value: LocalReport }
+/** An irrigation reported on this phone, waiting to be sent (same offline-first idea). */
+export interface LocalIrrigation {
+  /** `${field_id}|${date}`: one per field and day, like on the server. */
+  key: string
+  field_id: string
+  date: string
+  sync_state: 'pending' | 'synced' | 'failed'
+  error?: string
 }
 
-const dbPromise = openDB<OutboxSchema>('agrimon', 1, {
-  upgrade(db) {
-    db.createObjectStore('reports', { keyPath: 'report.id' })
+interface OutboxSchema extends DBSchema {
+  reports: { key: string; value: LocalReport }
+  irrigation: { key: string; value: LocalIrrigation }
+}
+
+const dbPromise = openDB<OutboxSchema>('agrimon', 2, {
+  upgrade(db, oldVersion) {
+    if (oldVersion < 1) db.createObjectStore('reports', { keyPath: 'report.id' })
+    if (oldVersion < 2) db.createObjectStore('irrigation', { keyPath: 'key' })
   },
 })
+
+export async function saveLocalIrrigation(item: LocalIrrigation): Promise<void> {
+  await (await dbPromise).put('irrigation', item)
+}
+
+export async function listLocalIrrigation(): Promise<LocalIrrigation[]> {
+  return (await dbPromise).getAll('irrigation')
+}
 
 export async function saveLocalReport(item: LocalReport): Promise<void> {
   await (await dbPromise).put('reports', item)

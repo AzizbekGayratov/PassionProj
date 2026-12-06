@@ -19,7 +19,7 @@ export function LandingPage() {
   const stats = [
     { label: t('landing.stats.fields'), value: dataset.fields.length },
     { label: t('landing.stats.inspect'), value: dataset.fields.filter((f) => f.assessment.level === 'inspect').length },
-    { label: t('landing.stats.sensors'), value: `${dataset.raw.devices.filter((d) => d.status !== 'offline').length}/${dataset.raw.devices.length}` },
+    { label: t('landing.stats.sensors'), value: `${dataset.devices.filter((d) => d.status !== 'offline').length}/${dataset.devices.length}` },
     { label: t('landing.stats.reports'), value: reports.length },
   ]
   const steps = [

@@ -15,8 +15,8 @@ export const ALERT_SETTINGS: AlertSettings = defaultSettings
 /** The minimum data the rule needs. Full Observation/Reading objects also fit. */
 export interface AssessmentInput {
   field: { id: string; refill_point_pct: number }
-  observations: { date: string; ndmi: number; cloud_pct: number }[]
-  readings: { timestamp: string; soil_moisture: number }[]
+  observations: { date: string; ndmi: number; cloud_pct: number; source?: string }[]
+  readings: { timestamp: string; soil_moisture: number; source?: string }[]
   irrigation: { date: string }[]
   /** Evaluation date, YYYY-MM-DD. Data after this date is ignored. */
   asOf: string
@@ -79,7 +79,11 @@ export function assessField(input: AssessmentInput, settings: AlertSettings = AL
     : []
 
   // 3. Ground sensor: mean soil moisture over the last SOIL_DAYS.
+  //    Honesty rule: once a field has REAL satellite data, demo sensor readings are ignored,
+  //    so an alert never mixes real and invented data.
+  const realSatellite = input.observations.some((o) => o.source !== undefined && o.source !== 'demo')
   const recentSoil = input.readings
+    .filter((r) => !(realSatellite && r.source === 'demo'))
     .filter((r) => {
       const age = today - dayNumber(r.timestamp)
       return age >= 0 && age < settings.SOIL_DAYS

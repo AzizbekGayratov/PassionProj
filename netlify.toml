@@ -1,0 +1,36 @@
+# Netlify: builds and hosts the web app (apps/web) as a static site with HTTPS.
+# The Python backend can't run on Netlify; host it elsewhere and set VITE_API_URL
+# (Site settings → Environment variables) to switch the app to API mode. Without it,
+# the app runs in file mode on the bundled /data files.
+
+[build]
+  base = "apps/web"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Single-page app: every path (/map, /field/SHA-003, …) is served by index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# The service worker and manifest must never be cached by the CDN, or app updates stall.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Content-Type = "application/manifest+json"
+
+# Built files have content hashes in their names, so they can be cached forever.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

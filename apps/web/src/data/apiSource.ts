@@ -1,8 +1,10 @@
-// API mode: reads everything from the FastAPI backend (VITE_API_URL).
-// The backend returns the same formats as the /data files, so parsing is shared.
+// API mode: talks to the FastAPI backend (VITE_API_URL).
+// The map gets light summaries (/api/summary); a field's full data is fetched when its
+// page opens (/api/fields/{id}/detail); live updates ask only for what changed.
 import type { Assessment } from './alerts'
-import { featureToField } from './demoSource'
-import type { Device, IrrigationEvent, Observation, RawData, Reading, Report } from './types'
+import { withIndex, type AlertEvent, type Dataset, type FieldDetail, type FieldSummary } from './dataset'
+import { featureToField, type GeoJsonFeature } from './demoSource'
+import type { CropKey, Device, IrrigationEvent, Observation, Reading, Report } from './types'
 
 /** An HTTP error answer from the backend (as opposed to no connection at all). */
 export class ApiError extends Error {
@@ -11,12 +13,6 @@ export class ApiError extends Error {
     super(message)
     this.status = status
   }
-}
-
-async function getJson<T>(baseUrl: string, path: string): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`)
-  if (!response.ok) throw new ApiError(response.status, `${path}: HTTP ${response.status}`)
-  return (await response.json()) as T
 }
 
 /** FastAPI puts the reason in "detail" (a string, or a list of validation errors). */
@@ -31,51 +27,103 @@ async function errorMessage(response: Response): Promise<string> {
   return `HTTP ${response.status}`
 }
 
+async function getJson<T>(baseUrl: string, path: string): Promise<T> {
+  const response = await fetch(`${baseUrl}${path}`)
+  if (!response.ok) throw new ApiError(response.status, `${path}: ${await errorMessage(response)}`)
+  return (await response.json()) as T
+}
+
+async function postJson<T>(baseUrl: string, path: string, body: unknown): Promise<T> {
+  const response = await fetch(`${baseUrl}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
+  return (await response.json()) as T
+}
+
 /** Photo paths from the API are relative ("/uploads/x.jpg"); make them absolute. */
 const absolutePhoto = (baseUrl: string, report: Report): Report => ({
   ...report,
   photo: report.photo && report.photo.startsWith('/') ? `${baseUrl}${report.photo}` : report.photo,
 })
 
-export async function loadApiData(baseUrl: string): Promise<RawData> {
-  const [fields, observations, readings, irrigation, devices, reports, alerts] = await Promise.all([
-    getJson<{ features: Parameters<typeof featureToField>[0][] }>(baseUrl, '/api/fields'),
-    getJson<Observation[]>(baseUrl, '/api/observations'),
-    getJson<Reading[]>(baseUrl, '/api/readings'),
-    getJson<IrrigationEvent[]>(baseUrl, '/api/irrigation'),
-    getJson<Device[]>(baseUrl, '/api/devices'),
+// ---------------------------------------------------------------- reading
+
+interface ApiFieldSummary extends GeoJsonFeature {
+  assessment: Assessment
+  latest_clear: Observation | null
+  latest_reading: Reading | null
+  device: Device | null
+  updated_at: string | null
+}
+
+interface ApiSummary {
+  as_of: string
+  cursor: string
+  fields: ApiFieldSummary[]
+  devices: Device[] | null
+}
+
+const toSummary = (f: ApiFieldSummary): FieldSummary => ({
+  field: featureToField(f),
+  assessment: f.assessment,
+  device: f.device,
+  latestReading: f.latest_reading,
+  latestClear: f.latest_clear,
+  updatedAt: f.updated_at,
+})
+
+/** First load: every field's summary, the alert history and the community reports. */
+export async function loadApiDataset(baseUrl: string): Promise<{ dataset: Dataset; cursor: string }> {
+  const [summary, history, reports] = await Promise.all([
+    getJson<ApiSummary>(baseUrl, '/api/summary'),
+    getJson<AlertEvent[]>(baseUrl, '/api/alerts/history'),
     getJson<Report[]>(baseUrl, '/api/reports'),
-    getJson<Assessment[]>(baseUrl, '/api/alerts'),
   ])
-  return {
-    fields: fields.features.map(featureToField),
-    observations,
-    readings,
-    irrigation,
-    devices,
+  const dataset = withIndex({
+    asOf: summary.as_of,
+    fields: summary.fields.map(toSummary),
+    devices: summary.devices ?? [],
     reports: reports.map((r) => absolutePhoto(baseUrl, r)),
-    alerts,
-  }
+    history,
+    alertsFrom: 'backend',
+    raw: null,
+  })
+  return { dataset, cursor: summary.cursor }
 }
 
-export interface LiveUpdate {
-  readings: Reading[]
-  devices: Device[]
-  irrigation: IrrigationEvent[]
-  alerts: Assessment[]
-}
-
-/** The small, fast-changing part of the data: only readings newer than `since`, plus the
- *  current devices, irrigation events and alerts. Polled every few seconds in API mode. */
-export async function loadLiveUpdate(baseUrl: string, since: string): Promise<LiveUpdate> {
-  const [readings, devices, irrigation, alerts] = await Promise.all([
-    getJson<Reading[]>(baseUrl, `/api/readings?since=${encodeURIComponent(since)}`),
-    getJson<Device[]>(baseUrl, '/api/devices'),
-    getJson<IrrigationEvent[]>(baseUrl, '/api/irrigation'),
-    getJson<Assessment[]>(baseUrl, '/api/alerts'),
+/** Live update: only what changed since `cursor`, merged into the current dataset.
+ *  Returns null if nothing changed. */
+export async function loadChanges(baseUrl: string, current: Dataset, cursor: string): Promise<{ dataset: Dataset; cursor: string } | null> {
+  const since = encodeURIComponent(cursor)
+  const [summary, newEvents] = await Promise.all([
+    getJson<ApiSummary>(baseUrl, `/api/summary?since=${since}`),
+    getJson<AlertEvent[]>(baseUrl, `/api/alerts/history?since=${since}`),
   ])
-  return { readings, devices, irrigation, alerts }
+  if (summary.fields.length === 0 && newEvents.length === 0) return { dataset: current, cursor: summary.cursor }
+  const changed = new Map(summary.fields.map((f) => [f.properties.id, toSummary(f)]))
+  const fields = [...current.fields.map((f) => changed.get(f.field.id) ?? f), ...[...changed.values()].filter((f) => !current.byId.has(f.field.id))]
+  const dataset = withIndex({
+    ...current,
+    asOf: summary.as_of ?? current.asOf,
+    fields,
+    devices: summary.devices ?? current.devices,
+    history: [...newEvents, ...current.history].sort((a, b) => b.date.localeCompare(a.date)),
+  })
+  return { dataset, cursor: summary.cursor }
 }
+
+interface ApiFieldDetail extends ApiFieldSummary {
+  observations: Observation[]
+  irrigation: IrrigationEvent[]
+  soil_daily: { date: string; value: number; source: string }[]
+  history: AlertEvent[]
+}
+
+export async function loadApiDetail(baseUrl: string, id: string): Promise<FieldDetail> {
+  const d = await getJson<ApiFieldDetail>(baseUrl, `/api/fields/${encodeURIComponent(id)}/detail`)
+  return { observations: d.observations, irrigation: d.irrigation, soilDaily: d.soil_daily, history: d.history }
+}
+
+// ---------------------------------------------------------------- writing
 
 /** Sends a report (and optional photo) as multipart/form-data. Safe to repeat: the
  *  backend ignores a report id it already has. */
@@ -88,3 +136,24 @@ export async function postReport(baseUrl: string, report: Report, photo: Blob | 
   if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
   return absolutePhoto(baseUrl, (await response.json()) as Report)
 }
+
+/** Reports an irrigation. Safe to repeat (same field + date is stored once). */
+export async function postIrrigation(baseUrl: string, fieldId: string, date: string): Promise<void> {
+  await postJson(baseUrl, '/api/irrigation', { field_id: fieldId, date })
+}
+
+export interface NewField {
+  name: string
+  crop: CropKey
+  village: string
+  /** Corner points as [lat, lon] (Leaflet order). */
+  corners: [number, number][]
+}
+
+/** Registers a field drawn on the map. Returns its summary (alert: no satellite data yet). */
+export async function postField(baseUrl: string, f: NewField): Promise<FieldSummary> {
+  const ring = f.corners.map(([lat, lon]) => [lon, lat])
+  const body = { name: f.name, crop: f.crop, village: f.village, boundary: { type: 'Polygon', coordinates: [[...ring, ring[0]]] } }
+  return toSummary(await postJson<ApiFieldSummary>(baseUrl, '/api/fields', body))
+}
+

@@ -123,6 +123,24 @@ use it or the browser menu. On iPhone use Share → *Add to Home Screen*.
 Use Chrome's USB port forwarding (`chrome://inspect` → *Port forwarding*, so the phone
 sees `localhost`), or put the built app on an HTTPS host.
 
+## Deploy the web app to Netlify
+
+`netlify.toml` at the repo root has everything Netlify needs: it builds `apps/web` with
+`npm ci && npm run build`, serves `dist`, sends every path to the app (so `/field/SHA-003`
+works on reload) and keeps the service worker uncached. Netlify gives the site HTTPS,
+which phones need for offline mode and "Install app".
+
+1. On [app.netlify.com](https://app.netlify.com): *Add new site → Import an existing project
+   → GitHub* → choose this repository. The settings are read from `netlify.toml`.
+2. Deploy. Without further settings the site runs in **file mode** (the bundled demo
+   data, no server needed).
+3. **API mode:** the Python backend can't run on Netlify. Host it elsewhere (e.g. Render
+   or Railway, both with a free tier: start command
+   `uvicorn app.main:app --host 0.0.0.0 --port $PORT` in `backend/`, and a persistent disk
+   for the SQLite file). Then on Netlify set *Site configuration → Environment variables →
+   `VITE_API_URL` = `https://your-backend…`* and redeploy. On the backend, add the Netlify
+   address to `CORS_ORIGINS`.
+
 ## Troubleshooting (Windows)
 
 - **"An Application Control policy has blocked this file … rollup.win32-x64-msvc.node"**
@@ -132,6 +150,8 @@ sees `localhost`), or put the built app on an HTTPS host.
   anyway, delete `apps/web/node_modules` and run `npm install` again.
 - **"DLL load failed while importing _util_cy"** in the backend: same cause, handled in
   `backend/app/__init__.py` (SQLAlchemy runs in pure-Python mode).
+- **`npm ci` fails with EPERM on a `.node` file:** a running dev server has it open. Stop
+  `npm run dev` first.
 
 ## Live sensor simulator
 

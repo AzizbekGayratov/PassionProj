@@ -25,11 +25,13 @@ interface Props {
   threshold?: { value: number; label: string }
   /** Season shown on the x axis. */
   range: [string, string]
+  /** Where the values come from, shown next to the title (e.g. "Sentinel-2", "Demo data"). */
+  source?: string
 }
 
 const ms = (date: string) => Date.parse(date + 'T00:00:00Z')
 
-export function TimeSeriesChart({ title, points, color, unit = '', digits = 2, yDomain, irrigationDates = [], band, threshold, range }: Props) {
+export function TimeSeriesChart({ title, points, color, unit = '', digits = 2, yDomain, irrigationDates = [], band, threshold, range, source }: Props) {
   const { t, formatDate, formatNumber, formatMonth } = useI18n()
   const data = points.map((p) => ({ x: ms(p.date), date: p.date, clear: p.cloudy ? null : p.value, cloudy: p.cloudy ? p.value : null }))
   const hasCloudy = points.some((p) => p.cloudy)
@@ -40,7 +42,9 @@ export function TimeSeriesChart({ title, points, color, unit = '', digits = 2, y
 
   return (
     <figure className="chart glass">
-      <figcaption className="chart__title">{title}</figcaption>
+      <figcaption className="chart__title">
+        {title} {source && <span className="source-chip">{source}</span>}
+      </figcaption>
       <div className="chart__plot">
         <ResponsiveContainer width="100%" height={220}>
           <ComposedChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -8 }}>

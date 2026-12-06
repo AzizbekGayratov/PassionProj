@@ -1480,3 +1480,92 @@
     text-align: left;
   }
 }
+
+/* ---------- Add a field / irrigation / sources ---------- */
+.draw-start {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 600;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
+.draw-start__msg {
+  max-width: 260px;
+  padding: 8px 12px;
+}
+
+.draw-bar {
+  position: absolute;
+  top: 12px;
+  left: 56px;
+  right: 12px;
+  z-index: 600;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  background: var(--glass-strong);
+  font-size: 0.88rem;
+}
+
+.draw-bar__actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.irrigation-panel__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.irrigation-panel__form label {
+  flex: 0 1 220px;
+}
+
+.irrigation-panel__pending {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 0.86rem;
+}
+
+.irrigation-panel__pending li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.source-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--glass-border);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+.chart-loading {
+  padding: 24px;
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .draw-bar {
+    left: 8px;
+    right: 8px;
+  }
+}

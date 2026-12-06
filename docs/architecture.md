@@ -31,6 +31,46 @@ files, so both paths share the parsing code.
 "Demo data" labels depend on the data itself (`source: "demo"`), not on the mode: the API
 serves the demo data too, and it stays labelled.
 
+## Built to grow: summaries and details
+
+The map, home page and alert feed only need a **summary** per field: outline, current
+alert, latest image and reading, detector. A field's full history is loaded as a
+**detail** only when its page opens.
+
+- **API mode:** the backend stores each field's current alert and its alert history
+  (`backend/app/monitoring.py`) and recomputes a field only when its data changes (a
+  reading, an irrigation report, a new image), or all fields once per new data day.
+  Live updates ask `GET /api/summary?since=<cursor>` for *changed* fields only.
+- **File mode:** the same summaries and details are computed in the browser from the
+  bundled files.
+
+**Real-world inputs** come through the API: farmers report irrigation
+(`POST /api/irrigation`, also queued offline on the phone), fields are registered by drawing
+them on the map (`POST /api/fields`, anywhere in Uzbekistan), and installed detectors are
+linked to fields (`POST /api/devices`, admin token). A real detector's readings are real
+data; the honesty rule below keeps demo readings out of alerts on fields with real
+satellite data.
+
+**Weather** (daily rain and crop water demand, ET₀) comes from Open-Meteo straight from the
+browser: free, no account, works on Netlify too. It is modelled on a ~10 km grid and
+labelled so.
+
+### Next: national coverage
+
+The plan for all of Uzbekistan (not built yet):
+
+1. **National map layer:** NDVI and "NDMI vs. normal" image tiles for all cropland (ESA
+   WorldCover mask), rendered by the satellite provider (Copernicus Data Space or Google
+   Earth Engine). No per-field computing on our side.
+2. **Any field on demand:** draw or click a field anywhere. The backend fetches its
+   Sentinel-2 history (also 2023–2025, for a same-time-of-year baseline), caches it and runs
+   the alert rule.
+3. **Registered fields:** a scheduled job adds each new Sentinel-2 image for them. Full
+   alerts with farmer irrigation reports and real detectors.
+
+The method was validated on Kashkadarya (the paper). Elsewhere it runs unvalidated, and the
+app should say so.
+
 ## The alert engine
 
 The rule ([docs/data-format.md → Alert rule](data-format.md#alert-rule)) is written twice:
@@ -38,6 +78,8 @@ in TypeScript (`apps/web/src/data/alerts.ts`), so file mode works with no backen
 Python (`backend/app/alerts.py`), for the API. In API mode the app shows the backend's
 result. To stop the two from drifting apart:
 
+0. **Honesty rule:** on a field with real satellite data, demo sensor readings are ignored,
+   so an alert never mixes real and invented data (shared test cases 10 and 11).
 1. Both read their settings from `data/alert-settings.json`.
 2. Both pass the hand-made cases in `data/demo/alert-cases.json`.
 3. Both reproduce `data/demo/alert-golden.json`: the Python results for every field on

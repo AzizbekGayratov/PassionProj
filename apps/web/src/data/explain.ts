@@ -8,7 +8,7 @@ export function explainAssessment(a: Assessment, { t, formatDate, formatNumber }
   const reasons: string[] = []
 
   if (a.no_data_reason === 'stale_image') {
-    reasons.push(e.image_date ? t('reason.stale', { date: formatDate(e.image_date) }) : t('level.no_data'))
+    reasons.push(e.image_date ? t('reason.stale', { date: formatDate(e.image_date) }) : t('reason.noImages'))
   } else if (a.no_data_reason === 'short_baseline') {
     reasons.push(t('reason.shortBaseline', { n: e.baseline_count, days }))
   } else {

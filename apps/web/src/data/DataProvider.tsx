@@ -1,16 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../i18n/i18n'
-import { loadLiveUpdate } from './apiSource'
-import { buildDataset } from './dataset'
-import { listLocalReports, pruneSyncedReports, requestPersistentStorage, saveLocalReport, type LocalReport } from './outbox'
+import type { NewField } from './apiSource'
+import type { Dataset, FieldDetail } from './dataset'
+import { withIndex } from './dataset'
+import {
+  listLocalIrrigation,
+  listLocalReports,
+  pruneSyncedReports,
+  requestPersistentStorage,
+  saveLocalIrrigation,
+  saveLocalReport,
+  type LocalIrrigation,
+  type LocalReport,
+} from './outbox'
 import { shrinkPhoto } from './photo'
-import { API_URL, loadRawData, USES_API } from './source'
+import { loadDataset, loadDetail as fetchDetail, loadUpdates, registerField, USES_API } from './source'
 import { syncPending } from './sync'
-import type { RawData, Report } from './types'
+import type { Report } from './types'
 import { DataContext, type DataState } from './useData'
 
 const RETRY_MS = 15_000
-/** How often API mode asks for new sensor readings and alerts. */
+/** How often API mode asks the backend what changed (new readings, alerts, fields). */
 const LIVE_POLL_MS = 5_000
 
 /** navigator.onLine, kept up to date. ("Online" means connected to a network, not that the
@@ -32,46 +42,45 @@ function useOnline() {
 export function DataProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const online = useOnline()
-  const [raw, setRaw] = useState<RawData | null>(null)
+  const [dataset, setDataset] = useState<Dataset | null>(null)
   const [lastLiveUpdate, setLastLiveUpdate] = useState<Date | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [local, setLocal] = useState<LocalReport[]>([])
+  const [localIrrigation, setLocalIrrigation] = useState<LocalIrrigation[]>([])
   const [syncing, setSyncing] = useState(false)
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null)
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null)
+  const cursor = useRef<string | null>(null)
+  const datasetRef = useRef<Dataset | null>(null)
+  useEffect(() => {
+    datasetRef.current = dataset
+  }, [dataset])
 
   useEffect(() => {
-    loadRawData()
-      .then(setRaw)
+    loadDataset()
+      .then((loaded) => {
+        cursor.current = loaded.cursor
+        setDataset(loaded.dataset)
+      })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
     requestPersistentStorage()
   }, [])
 
-  // Everything the pages show is recomputed from the raw data (~40 ms).
-  const dataset = useMemo(() => (raw ? buildDataset(raw) : null), [raw])
-
-  // Live updates (API mode): every LIVE_POLL_MS, fetch readings newer than the newest we have,
-  // plus devices, irrigation and alerts, while the page is visible.
-  const newestReading = useRef('')
-  useEffect(() => {
-    newestReading.current = raw?.readings.reduce((max, r) => (r.timestamp > max ? r.timestamp : max), '') ?? ''
-  }, [raw])
-  const ready = raw !== null // start polling once the first data is in
+  // Live updates (API mode): every LIVE_POLL_MS ask only for what changed since the last
+  // answer (the cursor), while the page is visible and online.
+  const ready = dataset !== null
   useEffect(() => {
     if (!USES_API || !ready) return
     const poll = async () => {
-      if (document.visibilityState !== 'visible' || !navigator.onLine) return
+      if (document.visibilityState !== 'visible' || !navigator.onLine || !cursor.current || !datasetRef.current) return
       try {
-        const update = await loadLiveUpdate(API_URL, newestReading.current)
-        if (update.readings.length === 0) return
-        setRaw((current) => current && {
-          ...current,
-          readings: [...current.readings, ...update.readings],
-          devices: update.devices,
-          irrigation: update.irrigation,
-          alerts: update.alerts,
-        })
-        setLastLiveUpdate(new Date())
+        const update = await loadUpdates(datasetRef.current, cursor.current)
+        if (!update) return
+        cursor.current = update.cursor
+        if (update.dataset !== datasetRef.current) {
+          setDataset(update.dataset)
+          setLastLiveUpdate(new Date())
+        }
       } catch {
         // Server not reachable right now: keep showing what we have.
       }
@@ -80,7 +89,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer)
   }, [ready])
 
-  const reloadLocal = useCallback(async () => setLocal(await listLocalReports()), [])
+  const reloadLocal = useCallback(async () => {
+    setLocal(await listLocalReports())
+    setLocalIrrigation(await listLocalIrrigation())
+  }, [])
 
   const syncNow = useCallback(async () => {
     setSyncing(true)
@@ -93,22 +105,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [reloadLocal])
 
-  // Load this phone's reports, then try to send any that are pending.
+  // Load what this phone saved, then try to send anything pending.
   useEffect(() => {
-    listLocalReports().then((list) => {
-      setLocal(list)
+    Promise.all([listLocalReports(), listLocalIrrigation()]).then(([reports, irrigation]) => {
+      setLocal(reports)
+      setLocalIrrigation(irrigation)
       syncNow()
     })
   }, [syncNow])
 
   // Once the server's reports are loaded, drop our copies of the ones it already has.
-  const serverReports = raw?.reports
+  const serverReports = dataset?.reports
   useEffect(() => {
     if (!serverReports || !USES_API) return
     pruneSyncedReports(new Set(serverReports.map((r) => r.id))).then(reloadLocal)
   }, [serverReports, reloadLocal])
 
-  const pending = local.filter((item) => item.report.sync_state === 'pending').length
+  const pending = local.filter((i) => i.report.sync_state === 'pending').length + localIrrigation.filter((i) => i.sync_state === 'pending').length
 
   // Try again when the connection comes back, when the app is brought to the front, and
   // every RETRY_MS while something is waiting.
@@ -135,22 +148,43 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [reloadLocal, syncNow],
   )
 
+  const addIrrigation = useCallback(
+    async (fieldId: string, date: string) => {
+      await saveLocalIrrigation({ key: `${fieldId}|${date}`, field_id: fieldId, date, sync_state: 'pending' }) // saved first
+      await reloadLocal()
+      syncNow()
+    },
+    [reloadLocal, syncNow],
+  )
+
+  const addField = useCallback(async (f: NewField) => {
+    const summary = await registerField(f)
+    setDataset((current) => current && withIndex({ ...current, fields: [...current.fields, summary] }))
+    return summary.field.id
+  }, [])
+
+  const loadDetail = useCallback((id: string): Promise<FieldDetail> => fetchDetail(datasetRef.current!, id), [])
+
   // Photos that are still only on this phone are shown from their stored blob.
   const photoUrls = useMemo(() => new Map(local.filter((i) => i.photo).map((i) => [i.report.id, URL.createObjectURL(i.photo!)])), [local])
   useEffect(() => () => photoUrls.forEach((url) => URL.revokeObjectURL(url)), [photoUrls])
 
   const value = useMemo((): DataState | null => {
     if (!dataset) return null
-    const fromServer = new Set(dataset.raw.reports.map((r) => r.id))
+    const fromServer = new Set(dataset.reports.map((r) => r.id))
     const mine = local
       .filter((item) => !fromServer.has(item.report.id)) // the server copy wins once it has it
       .map((item) => ({ ...item.report, photo: photoUrls.get(item.report.id) ?? item.report.photo }))
-    const reports = [...mine, ...dataset.raw.reports].sort((a, b) => b.created_at.localeCompare(a.created_at))
+    const reports = [...mine, ...dataset.reports].sort((a, b) => b.created_at.localeCompare(a.created_at))
     const firstAlert = dataset.fields.find((f) => f.assessment.level === 'inspect') ?? dataset.fields[0]
     return {
       dataset,
       reports,
       addReport,
+      addIrrigation,
+      addField,
+      loadDetail,
+      localIrrigation,
       selectedFieldId: selectedFieldId ?? firstAlert?.field.id ?? null,
       setSelectedFieldId,
       lastLiveUpdate,
@@ -164,7 +198,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         syncNow: () => void syncNow(),
       },
     }
-  }, [dataset, local, photoUrls, selectedFieldId, addReport, online, pending, syncing, lastSyncedAt, syncNow, lastLiveUpdate])
+  }, [dataset, local, localIrrigation, photoUrls, selectedFieldId, addReport, addIrrigation, addField, loadDetail, online, pending, syncing, lastSyncedAt, syncNow, lastLiveUpdate])
 
   if (error) {
     return (

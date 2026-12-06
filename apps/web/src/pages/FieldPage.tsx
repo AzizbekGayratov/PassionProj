@@ -1,34 +1,90 @@
 // Field details: status, metrics, the alert in plain language, charts, alert history.
-import { ArrowLeft, BatteryLow, BatteryMedium, CircleCheck, CircleMinus, Droplets, Radio, TriangleAlert } from 'lucide-react'
-import { useEffect } from 'react'
+import { ArrowLeft, BatteryLow, BatteryMedium, CircleCheck, CircleMinus, CloudUpload, Droplets, Radio, TriangleAlert } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { DemoChip, LimitationsNote } from '../components/Bits'
 import { FieldMap } from '../components/FieldMap'
 import { LEVEL_STYLE } from '../components/status'
 import { StatusBadge } from '../components/StatusBadge'
-import { TimeSeriesChart, type SeriesPoint } from '../components/TimeSeriesChart'
+import { TimeSeriesChart } from '../components/TimeSeriesChart'
+import { WeatherChart } from '../components/WeatherChart'
 import { ALERT_SETTINGS } from '../data/alerts'
-import type { FieldSummary } from '../data/dataset'
+import type { FieldDetail, FieldSummary } from '../data/dataset'
 import { explainAssessment } from '../data/explain'
+import { USES_API } from '../data/source'
 import { useData } from '../data/useData'
 import { useI18n } from '../i18n/i18n'
 
 const DAY_MS = 86_400_000
+const LEVEL_PRIORITY = { inspect: 0, watch: 1, no_data: 2, ok: 3 } as const
 const shiftDate = (date: string, days: number) => new Date(Date.parse(date + 'T00:00:00Z') + days * DAY_MS).toISOString().slice(0, 10)
 
-/** Daily mean soil moisture from the sensor readings. */
-function dailySoil(summary: FieldSummary): SeriesPoint[] {
-  const byDay = new Map<string, number[]>()
-  for (const r of summary.readings) {
-    const day = r.timestamp.slice(0, 10)
-    byDay.set(day, [...(byDay.get(day) ?? []), r.soil_moisture])
+/** Loads one field's full data when its page opens, and again when the field changes
+ *  (a live reading, an irrigation report). */
+function useFieldDetail(id: string, version: string | null) {
+  const { loadDetail } = useData()
+  const [state, setState] = useState<{ id: string; detail: FieldDetail | null; failed: boolean }>({ id, detail: null, failed: false })
+  useEffect(() => {
+    let cancelled = false
+    loadDetail(id)
+      .then((detail) => !cancelled && setState({ id, detail, failed: false }))
+      .catch(() => !cancelled && setState((s) => ({ id, detail: s.id === id ? s.detail : null, failed: true })))
+    return () => {
+      cancelled = true
+    }
+  }, [id, version, loadDetail])
+  return state.id === id ? state : { id, detail: null, failed: false }
+}
+
+/** "Report irrigation": saved on the phone first, then sent (works offline too). */
+function IrrigationPanel({ fieldId }: { fieldId: string }) {
+  const { t, formatDate } = useI18n()
+  const { dataset, addIrrigation, localIrrigation } = useData()
+  const today = new Date().toISOString().slice(0, 10)
+  const [date, setDate] = useState(dataset.asOf <= today ? dataset.asOf : today)
+  const [saved, setSaved] = useState(false)
+  const mine = localIrrigation.filter((i) => i.field_id === fieldId && i.sync_state !== 'synced')
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    await addIrrigation(fieldId, date)
+    setSaved(true)
   }
-  return [...byDay].map(([date, values]) => ({ date, value: values.reduce((a, b) => a + b, 0) / values.length }))
+
+  return (
+    <section className="glass card irrigation-panel">
+      <h2 className="about-card-title">
+        <Droplets aria-hidden size={20} /> {t('irrigation.title')}
+      </h2>
+      <p className="muted small">{t('irrigation.hint')}</p>
+      <form onSubmit={submit} className="irrigation-panel__form">
+        <label>
+          <span className="field-label-text">{t('irrigation.date')}</span>
+          <input type="date" className="input" value={date} max={today} min="2020-01-01" onChange={(e) => setDate(e.target.value)} required />
+        </label>
+        <button type="submit" className="btn btn--primary">
+          {t('irrigation.submit')}
+        </button>
+      </form>
+      {saved && <p className="small">{t(USES_API ? 'irrigation.saved' : 'irrigation.fileMode')}</p>}
+      {mine.length > 0 && (
+        <ul className="irrigation-panel__pending">
+          {mine.map((i) => (
+            <li key={i.key}>
+              <CloudUpload aria-hidden size={14} /> {t('irrigation.pendingItem', { date: formatDate(i.date) })}{' '}
+              <span className="pill pill--pending">{t(`sync.${i.sync_state}`)}</span>
+              {i.error && <span className="form-error small"> {i.error}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
 }
 
 function useFieldName() {
   const { t } = useI18n()
-  return (summary: FieldSummary) => summary.field.name ?? t('common.fieldN', { n: Number(summary.field.id.slice(4)) })
+  return (summary: FieldSummary) => summary.field.name ?? t('common.fieldN', { n: Number(summary.field.id.replace(/\D/g, '')) })
 }
 
 function CheckRow({ active, unknown, label }: { active: boolean; unknown?: boolean; label: string }) {
@@ -115,7 +171,8 @@ function AlertFeed({ currentId }: { currentId: string }) {
       ) : (
         <ul className="feed">
           {events.map((e) => {
-            const summary = dataset.byId.get(e.field_id)!
+            const summary = dataset.byId.get(e.field_id)
+            if (!summary) return null
             return (
               <li key={`${e.field_id}-${e.date}`} className={e.field_id === currentId ? 'is-current' : ''}>
                 <time>{formatDate(e.date)}</time>
@@ -138,6 +195,7 @@ export function FieldPage() {
   const { t, formatDate, formatNumber } = useI18n()
   const name = useFieldName()
   const summary = dataset.byId.get(id)
+  const { detail, failed } = useFieldDetail(id, summary?.updatedAt ?? null)
 
   useEffect(() => {
     if (summary) setSelectedFieldId(summary.field.id)
@@ -152,15 +210,21 @@ export function FieldPage() {
     )
   }
 
-  const { field, assessment, observations, irrigation, latestClear } = summary
+  const { field, assessment, latestClear } = summary
   const e = assessment.evidence
-  const range: [string, string] = [observations[0]?.date ?? dataset.asOf, dataset.asOf]
+  const observations = detail?.observations ?? []
+  const irrigation = detail?.irrigation ?? []
+  const range: [string, string] = [observations[0]?.date ?? shiftDate(dataset.asOf, -180), dataset.asOf]
   const irrigationDates = irrigation.map((i) => i.date)
   const isCloudy = (cloud: number) => cloud > ALERT_SETTINGS.MAX_CLOUD_PCT
   const ndvi = observations.map((o) => ({ date: o.date, value: o.ndvi, cloudy: isCloudy(o.cloud_pct) }))
   const ndmi = observations.map((o) => ({ date: o.date, value: o.ndmi, cloudy: isCloudy(o.cloud_pct) }))
-  const soil = dailySoil(summary)
-  const lastIrrigation = irrigation.at(-1)?.date ?? null
+  const soil = detail?.soilDaily ?? []
+  const lastIrrigation = e.days_since_irrigation === null ? null : shiftDate(assessment.as_of, -e.days_since_irrigation)
+  // Each chart says where its numbers come from.
+  const sourceLabel = (source: string | undefined) =>
+    !source ? undefined : source === 'demo' ? t('common.demoData') : source === 'Sentinel-2' ? t('source.sentinel') : t('source.sensor')
+  const satelliteSource = sourceLabel(observations[0]?.source)
 
   return (
     <div className="page field-page">
@@ -172,7 +236,7 @@ export function FieldPage() {
         <div>
           <h1>{name(summary)}</h1>
           <p className="muted">
-            {t(`crop.${field.crop}`)} · {t('common.ha', { n: formatNumber(field.area_ha, 1) })} · {field.village} · {field.id}
+            {[t(`crop.${field.crop}`), t('common.ha', { n: formatNumber(field.area_ha, 1) }), field.village, field.id].filter(Boolean).join(' · ')}
           </p>
         </div>
         <div className="field-header__status">
@@ -217,9 +281,13 @@ export function FieldPage() {
         </div>
       </div>
 
+      {!detail ? (
+        <p className="muted chart-loading">{failed ? t('field.detailError') : t('field.loadingDetail')}</p>
+      ) : (
       <div className="charts">
         <TimeSeriesChart
           title={t('chart.ndmi.title')}
+          source={satelliteSource}
           points={ndmi}
           color="#7BB3E6"
           range={range}
@@ -229,6 +297,7 @@ export function FieldPage() {
         {soil.length > 0 ? (
           <TimeSeriesChart
             title={t('chart.soil.title')}
+            source={sourceLabel(soil[0]?.source)}
             points={soil}
             color="#EBDCC6"
             unit="%"
@@ -243,8 +312,12 @@ export function FieldPage() {
             <p className="muted">{t('chart.noSensor')}</p>
           </figure>
         )}
-        <TimeSeriesChart title={t('chart.ndvi.title')} points={ndvi} color="#A5D6A7" range={range} irrigationDates={irrigationDates} yDomain={[0, 1]} />
+        <TimeSeriesChart title={t('chart.ndvi.title')} source={satelliteSource} points={ndvi} color="#A5D6A7" range={range} irrigationDates={irrigationDates} yDomain={[0, 1]} />
+        <WeatherChart lat={field.centroid[0]} lon={field.centroid[1]} from={range[0]} to={range[1]} />
       </div>
+      )}
+
+      <IrrigationPanel fieldId={field.id} />
 
       <LimitationsNote />
       <AlertFeed currentId={field.id} />
@@ -254,6 +327,8 @@ export function FieldPage() {
         <div>
           {dataset.fields
             .filter((f) => f.field.id !== field.id)
+            .sort((a, b) => LEVEL_PRIORITY[a.assessment.level] - LEVEL_PRIORITY[b.assessment.level])
+            .slice(0, 12)
             .map((f) => (
               <Link key={f.field.id} to={`/field/${f.field.id}`} className="other-fields__link">
                 {name(f)} <StatusBadge level={f.assessment.level} size="sm" />

@@ -2,7 +2,7 @@
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useEffect } from 'react'
-import { CircleMarker, MapContainer, Marker, Polygon, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
+import { CircleMarker, MapContainer, Marker, Polygon, Polyline, Popup, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import { Link } from 'react-router-dom'
 import type { FieldSummary } from '../data/dataset'
 import type { Device, Report } from '../data/types'
@@ -91,6 +91,8 @@ export interface FieldMapProps {
   onMapClick?: (lat: number, lon: number) => void
   /** A single pin, e.g. the location chosen in the report form. */
   pin?: [number, number] | null
+  /** A field being drawn: its corners so far, [lat, lon]. */
+  draft?: [number, number][]
   /** Fit the view to these fields on first render (defaults to all fields). */
   fitTo?: FieldSummary[]
   showLabels?: boolean
@@ -107,6 +109,7 @@ export function FieldMap({
   onSelectField,
   onMapClick,
   pin = null,
+  draft = [],
   fitTo,
   showLabels = true,
   className = '',
@@ -176,6 +179,12 @@ export function FieldMap({
       ))}
 
       {pin && <CircleMarker center={pin} radius={9} pathOptions={{ color: '#FFFFFF', weight: 3, fillColor: '#3DDC84', fillOpacity: 1 }} />}
+
+      {draft.length >= 3 && <Polygon positions={draft} pathOptions={{ color: '#3DDC84', weight: 2, dashArray: '6 4', fillColor: '#3DDC84', fillOpacity: 0.2 }} />}
+      {draft.length === 2 && <Polyline positions={draft} pathOptions={{ color: '#3DDC84', weight: 2, dashArray: '6 4' }} />}
+      {draft.map((p, i) => (
+        <CircleMarker key={i} center={p} radius={6} pathOptions={{ color: '#FFFFFF', weight: 2, fillColor: '#3DDC84', fillOpacity: 1 }} />
+      ))}
     </MapContainer>
   )
 }

@@ -72,6 +72,12 @@ export default defineConfig({
             },
           },
           {
+            // Modelled weather from Open-Meteo: fresh when online, last copy when offline.
+            urlPattern: ({ url }) => url.hostname.endsWith('open-meteo.com'),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'weather', networkTimeoutSeconds: 8, expiration: { maxEntries: 60, maxAgeSeconds: 7 * 24 * 3600 } },
+          },
+          {
             // The Poppins font from Google Fonts.
             urlPattern: ({ url }) => url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com',
             handler: 'CacheFirst',
