@@ -38,3 +38,6 @@ backend/uploads/
 .DS_Store
 Thumbs.db
 *.swp
+
+# --- Firmware secrets (Wi-Fi password, token) ---
+firmware/detector-node/include/secrets.h

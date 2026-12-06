@@ -148,9 +148,13 @@ watch its alert change from *Inspection recommended* to *Watch*. Options and det
 [tools/simulator/README.md](../tools/simulator/README.md). Reset to the clean demo
 season: `backend\.venv\Scripts\python -m app.seed --reset`.
 
-## Firmware (Phase 5)
+## Firmware (ESP32 detector)
 
-_To be added._
+Not needed for the demo: the simulator above stands in for the detectors. When you have
+the hardware, see [firmware/detector-node/README.md](../firmware/detector-node/README.md)
+(build and flash) and [hardware/detector-node](../hardware/detector-node/README.md)
+(parts, wiring, tests). The firmware has not been compiled yet. The first build downloads
+the ESP32 toolchain (~5–6 GB).
 
 ## App icons
 
