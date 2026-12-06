@@ -4,9 +4,11 @@ import { Layout } from './components/Layout'
 import { useData } from './data/useData'
 import { useI18n } from './i18n/i18n'
 import { AboutPage } from './pages/AboutPage'
+import { SignInPage, SignUpPage } from './pages/AuthPages'
 import { FieldPage } from './pages/FieldPage'
 import { LandingPage } from './pages/LandingPage'
 import { MapPage } from './pages/MapPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { ReportsPage } from './pages/ReportsPage'
 
 function ScrollToTop() {
@@ -45,6 +47,9 @@ export default function App() {
           <Route path="field/:id" element={<FieldPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="about" element={<AboutPage />} />
+          <Route path="login" element={<SignInPage />} />
+          <Route path="signup" element={<SignUpPage />} />
+          <Route path="profile" element={<ProfilePage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

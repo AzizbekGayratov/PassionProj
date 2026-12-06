@@ -1,6 +1,8 @@
-import { CloudUpload, Download, Info, Map, MessageSquareWarning, Sprout, WifiOff } from 'lucide-react'
+import { CloudUpload, Download, LogIn, Map, MessageSquareWarning, Sprout, UserRound, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
+import { initials } from '../auth/authApi'
+import { useAuth } from '../auth/useAuth'
 import { brand } from '../brand'
 import { API_URL, USES_API } from '../data/source'
 import { useData } from '../data/useData'
@@ -61,6 +63,22 @@ function StatusTools() {
   )
 }
 
+/** Avatar (signed in) or "Sign in"; only shown when accounts are available (API mode). */
+function AccountButton() {
+  const { t } = useI18n()
+  const { user, available } = useAuth()
+  if (!available) return null
+  return user ? (
+    <Link to="/profile" className="avatar" title={user.name} aria-label={t('nav.profile')}>
+      {initials(user.name)}
+    </Link>
+  ) : (
+    <Link to="/login" className="btn btn--secondary btn--small">
+      <LogIn size={14} aria-hidden /> <span className="hide-on-phone">{t('auth.signIn')}</span>
+    </Link>
+  )
+}
+
 function TopNav() {
   const { t } = useI18n()
   const { dataset } = useData()
@@ -80,6 +98,7 @@ function TopNav() {
         <StatusTools />
         <DemoChip show={dataset.hasDemo} />
         <LanguageToggle />
+        <AccountButton />
       </div>
     </header>
   )
@@ -94,7 +113,7 @@ function BottomTabs() {
       <NavLink to="/map"><Map aria-hidden size={22} />{t('nav.map')}</NavLink>
       <NavLink to="/reports"><MessageSquareWarning aria-hidden size={22} />{t('nav.reports')}</NavLink>
       <NavLink to={selectedFieldId ? `/field/${selectedFieldId}` : '/map'}><Sprout aria-hidden size={22} />{t('nav.field')}</NavLink>
-      <NavLink to="/about"><Info aria-hidden size={22} />{t('nav.about')}</NavLink>
+      <NavLink to="/profile"><UserRound aria-hidden size={22} />{t('nav.profile')}</NavLink>
     </nav>
   )
 }

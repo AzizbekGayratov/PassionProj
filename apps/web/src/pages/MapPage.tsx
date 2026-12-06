@@ -10,6 +10,7 @@ import { legendFor, type ColorMode } from '../components/mapColors'
 import { LEVEL_ORDER, LEVEL_STYLE } from '../components/status'
 import { StatusBadge } from '../components/StatusBadge'
 import type { FieldSummary } from '../data/dataset'
+import { useAuth } from '../auth/useAuth'
 import { USES_API } from '../data/source'
 import type { CropKey, Level } from '../data/types'
 import { useData } from '../data/useData'
@@ -208,10 +209,13 @@ export function MapPage() {
   const [draftDone, setDraftDone] = useState(false)
   const [drawMessage, setDrawMessage] = useState<string | null>(null)
   const { sync } = useData()
+  const { user } = useAuth()
+  const navigate = useNavigate()
 
   const startDrawing = () => {
     if (!USES_API) return setDrawMessage(t('draw.needsServer'))
     if (!sync.online) return setDrawMessage(t('draw.offline'))
+    if (!user) return navigate('/login', { state: { from: '/map' } })
     setDrawMessage(null)
     setCardOpen(false)
     setDraft([])

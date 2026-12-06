@@ -1,6 +1,7 @@
 // API mode: talks to the FastAPI backend (VITE_API_URL).
 // The map gets light summaries (/api/summary); a field's full data is fetched when its
 // page opens (/api/fields/{id}/detail); live updates ask only for what changed.
+import { authHeader } from '../auth/authApi'
 import type { Assessment } from './alerts'
 import { withIndex, type AlertEvent, type Dataset, type FieldDetail, type FieldSummary } from './dataset'
 import { featureToField, type GeoJsonFeature } from './demoSource'
@@ -34,7 +35,7 @@ async function getJson<T>(baseUrl: string, path: string): Promise<T> {
 }
 
 async function postJson<T>(baseUrl: string, path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const response = await fetch(`${baseUrl}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeader() }, body: JSON.stringify(body) })
   if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
   return (await response.json()) as T
 }
@@ -132,7 +133,7 @@ export async function postReport(baseUrl: string, report: Report, photo: Blob | 
   const fields = ['id', 'category', 'title', 'description', 'lat', 'lon', 'urgency', 'created_at'] as const
   for (const key of fields) form.append(key, String(report[key]))
   if (photo) form.append('photo', photo, 'photo.jpg')
-  const response = await fetch(`${baseUrl}/api/reports`, { method: 'POST', body: form })
+  const response = await fetch(`${baseUrl}/api/reports`, { method: 'POST', body: form, headers: authHeader() })
   if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
   return absolutePhoto(baseUrl, (await response.json()) as Report)
 }

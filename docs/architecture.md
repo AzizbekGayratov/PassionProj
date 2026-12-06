@@ -55,6 +55,24 @@ satellite data.
 browser: free, no account, works on Netlify too. It is modelled on a ~10 km grid and
 labelled so.
 
+### Accounts
+
+Farmers, agronomists and water users can create an account (`backend/app/auth.py`,
+`accounts.py`; web: Sign in, Sign up and Profile pages).
+
+- **Passwords** are hashed with scrypt and a random salt per user, using only the Python
+  standard library. A sign-in for an unknown email does the same work as a wrong password,
+  so it doesn't reveal which emails have accounts. Failed sign-ins are rate-limited.
+- **Sessions** are random tokens. The phone keeps the token, and the server stores only its
+  SHA-256 hash, with a 30-day expiry. The token is sent as a Bearer header, which works
+  when the web app (Netlify) and the API are on different domains.
+- **What needs an account:** registering a field (it gets an owner). Community reports and
+  irrigation reports still work without one (offline farmers), and are linked to the user
+  when signed in.
+- **Profile:** name, role, village, phone, app language (the app switches to it), password
+  change (signs out other devices), my fields, my reports, delete account (the data stays,
+  anonymised, so monitoring history isn't lost).
+
 ### Next: national coverage
 
 The plan for all of Uzbekistan (not built yet):
