@@ -23,10 +23,9 @@ def load_dotenv(path: Path = REPO_ROOT / ".env") -> None:
 
 @dataclass(frozen=True)
 class Settings:
-    database_path: Path
+    database_url: str
     cors_origins: list[str]
     ingest_token: str
-    uploads_dir: Path
     brand_name: str
     admin_token: str | None
     cdse_client_id: str | None
@@ -35,17 +34,27 @@ class Settings:
     satellite_start: str
 
 
+def database_url(url: str, sqlite_path: Path) -> str:
+    """DATABASE_URL if set (Postgres, e.g. from Neon or Render), else the local SQLite file.
+    Hosts hand out "postgres://…" or "postgresql://…"; SQLAlchemy needs the driver named."""
+    url = url.strip()
+    if not url:
+        return f"sqlite:///{sqlite_path}"
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 def get_settings() -> Settings:
     load_dotenv()
     db = Path(os.environ.get("DATABASE_PATH", "backend/agrimon.db"))
-    uploads = Path(os.environ.get("UPLOADS_DIR", "backend/uploads"))
     origins = os.environ.get("CORS_ORIGINS", "http://localhost:5173,http://localhost:4173")
     brand = json.loads((REPO_ROOT / "brand.config.json").read_text(encoding="utf-8"))
     return Settings(
-        database_path=db if db.is_absolute() else REPO_ROOT / db,
+        database_url=database_url(os.environ.get("DATABASE_URL", ""), db if db.is_absolute() else REPO_ROOT / db),
         cors_origins=[o.strip() for o in origins.split(",") if o.strip()],
         ingest_token=os.environ.get("INGEST_TOKEN", "change-me"),
-        uploads_dir=uploads if uploads.is_absolute() else REPO_ROOT / uploads,
         brand_name=brand["name"],
         admin_token=os.environ.get("ADMIN_TOKEN") or None,
         cdse_client_id=os.environ.get("CDSE_CLIENT_ID") or None,

@@ -52,8 +52,10 @@ def test_create_report_with_photo(client):
     response = client.post("/api/reports", data=report_form(id="T-report-photo"), files=files)
     assert response.status_code == 201
     url = response.json()["photo"]
-    assert url == "/uploads/T-report-photo.jpg"
-    assert client.get(url).content.startswith(b"\xff\xd8\xff")
+    assert url == "/api/photos/T-report-photo"
+    photo = client.get(url)
+    assert photo.content.startswith(b"\xff\xd8\xff") and photo.headers["content-type"] == "image/jpeg"
+    assert client.get("/api/photos/nope").status_code == 404
 
 
 def test_create_report_rejects_bad_input(client):

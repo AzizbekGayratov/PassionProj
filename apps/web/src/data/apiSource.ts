@@ -40,7 +40,7 @@ async function postJson<T>(baseUrl: string, path: string, body: unknown): Promis
   return (await response.json()) as T
 }
 
-/** Photo paths from the API are relative ("/uploads/x.jpg"); make them absolute. */
+/** Photo paths from the API are relative ("/api/photos/R-0009"); make them absolute. */
 const absolutePhoto = (baseUrl: string, report: Report): Report => ({
   ...report,
   photo: report.photo && report.photo.startsWith('/') ? `${baseUrl}${report.photo}` : report.photo,

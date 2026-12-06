@@ -1,0 +1,34 @@
+# Render Blueprint: hosts the FastAPI backend (backend/) as a free web service.
+# Render → New → Blueprint → pick this repository. It asks for the values marked
+# `sync: false`; tokens marked `generateValue` are created for you.
+# Step-by-step guide: docs/deploy.md
+services:
+  - type: web
+    name: agrimon-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      # Postgres connection string from Neon (free): keeps accounts, fields and reports.
+      - key: DATABASE_URL
+        sync: false
+      # Your Netlify address, e.g. https://qashqasat.netlify.app (comma-separate several).
+      - key: CORS_ORIGINS
+        sync: false
+      # Copernicus Data Space OAuth client (real Sentinel-2 data).
+      - key: CDSE_CLIENT_ID
+        sync: false
+      - key: CDSE_CLIENT_SECRET
+        sync: false
+      # Random secrets made by Render: detectors' upload token and the admin token.
+      - key: INGEST_TOKEN
+        generateValue: true
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: SATELLITE_UPDATE_HOURS
+        value: "12"

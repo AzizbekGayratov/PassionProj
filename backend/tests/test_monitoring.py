@@ -82,3 +82,24 @@ def test_register_device_needs_admin_token(client, auth, monkeypatch):
     assert created.status_code == 201
     assert created.json()["source"] == "device"  # a real detector: its readings are real data
     assert client.post("/api/devices", json=device, headers={"X-Admin-Token": "admin-secret"}).status_code == 409
+
+
+def test_satellite_update_endpoint_needs_admin_token(client, monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "settings", main.settings.__class__(**{**main.settings.__dict__, "admin_token": "admin-secret"}))
+    assert client.post("/api/admin/satellite-update").status_code == 401
+    answer = client.post("/api/admin/satellite-update", headers={"X-Admin-Token": "admin-secret"})
+    assert answer.status_code == 202
+    assert answer.json()["started"] is False  # tests have no Copernicus credentials
+
+
+def test_database_url_from_hosting_platforms():
+    from pathlib import Path
+
+    from app.config import database_url
+
+    local = Path("/tmp/x.db")
+    assert database_url("", local) == f"sqlite:///{local}"
+    assert database_url("postgres://u:p@host/db?sslmode=require", Path("x")) == "postgresql+psycopg://u:p@host/db?sslmode=require"
+    assert database_url("postgresql://u:p@host/db", Path("x")) == "postgresql+psycopg://u:p@host/db"

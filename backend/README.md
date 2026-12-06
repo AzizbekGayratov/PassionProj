@@ -65,6 +65,8 @@ Other commands:
 | GET | `/api/alerts/history?since=` | Alert level changes (last 60 days of data), newest first |
 | POST | `/api/fields` | **Signed in only.** Register a field drawn on the map (anywhere in Uzbekistan, 0.05–2000 ha, ≤ 200 corners). Id `UZ-xxxxxx`; area computed on the server |
 | POST | `/api/irrigation` | Irrigation reported by a farmer (`field_id`, `date`). Same field + day is stored once, so offline retries are safe. Updates the alert immediately |
+| POST | `/api/admin/satellite-update` | Fetch new Sentinel-2 images for all fields in the background (header `X-Admin-Token`); called every 12 h by the GitHub Action |
+| GET | `/api/photos/{report_id}` | A report's photo (stored in the database) |
 | POST | `/api/devices` | Link a newly installed detector to a field. Header `X-Admin-Token` (= `ADMIN_TOKEN`); off while `ADMIN_TOKEN` is empty. Real detectors have `source: device`, so their readings count as real data |
 | POST | `/api/auth/register` | Create an account (name, email, password ≥ 8, role: farmer / agronomist / water_user, village, phone, language). Returns a session token |
 | POST | `/api/auth/login` | Sign in → token. 5 failed tries per email per 15 min, then 429 |

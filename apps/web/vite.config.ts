@@ -43,8 +43,14 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Any page URL (/map, /field/SHA-003…) is answered with the app shell when offline.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//],
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
+          {
+            // Report photos never change once uploaded: keep them.
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/photos/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'report-photos', expiration: { maxEntries: 100, maxAgeSeconds: 30 * 24 * 3600 } },
+          },
           {
             // API reads: try the network (fresh data), fall back to the last copy when offline.
             urlPattern: ({ url, request }) => request.method === 'GET' && url.pathname.startsWith('/api/'),
@@ -54,12 +60,6 @@ export default defineConfig({
               networkTimeoutSeconds: 5,
               expiration: { maxEntries: 50, maxAgeSeconds: 14 * 24 * 3600 },
             },
-          },
-          {
-            // Report photos served by the backend.
-            urlPattern: ({ url }) => url.pathname.startsWith('/uploads/'),
-            handler: 'CacheFirst',
-            options: { cacheName: 'report-photos', expiration: { maxEntries: 100, maxAgeSeconds: 30 * 24 * 3600 } },
           },
           {
             // Satellite tiles you have already looked at (no bulk download), like a browser cache.

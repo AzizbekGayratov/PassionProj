@@ -226,7 +226,7 @@ if __name__ == "__main__":
         _get_token()
         print("CDSE login OK")
     else:
-        engine = init_db(get_settings().database_path)
+        engine = init_db(get_settings().database_url)
         with Session(engine) as s:
             result = update_fields(s, args.field)
         print(f"Done: {sum(result.values())} new image(s) for {len(result)} field(s).")

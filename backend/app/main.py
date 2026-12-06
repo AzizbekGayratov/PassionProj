@@ -13,8 +13,7 @@ from typing import Annotated, Any
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, func, select
 
@@ -27,7 +26,7 @@ from .db import get_engine, get_session, init_db
 import math
 import secrets
 
-from .models import AlertEvent, Device, FarmField, FieldStatus, Irrigation, Observation, Reading, Report, User
+from .models import AlertEvent, Device, FarmField, FieldStatus, Irrigation, Observation, Reading, Report, ReportPhoto, User
 from .monitoring import event_dict, field_summary, now_iso, rebuild_history, refresh_fields
 from .schemas import UZ_LAT, UZ_LON, DeviceIn, FieldIn, IngestIn, IrrigationIn, ReportIn
 from .seed import seed
@@ -68,7 +67,7 @@ async def satellite_timer() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    engine = init_db(settings.database_path)
+    engine = init_db(settings.database_url)
     with Session(engine) as session:
         if seed(session) or session.exec(select(FieldStatus)).first() is None:  # seeds an empty database
             rebuild_history(session)  # stored alerts + their history for the seeded fields
@@ -95,9 +94,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["*"],
 )
-settings.uploads_dir.mkdir(parents=True, exist_ok=True)
 app.include_router(accounts_router)
-app.mount("/uploads", StaticFiles(directory=settings.uploads_dir), name="uploads")
 
 
 # ---------------------------------------------------------------- read endpoints
@@ -251,16 +248,15 @@ async def create_report(
     if existing:
         return {**existing.model_dump(), "sync_state": "synced"}
 
-    photo_url = None
+    photo_row = None
     if photo is not None and photo.filename:
         if not (photo.content_type or "").startswith("image/"):
             raise HTTPException(422, "photo must be an image")
         content = await photo.read()
         if len(content) > MAX_PHOTO_BYTES:
             raise HTTPException(413, "photo is larger than 5 MB")
-        suffix = {"image/png": ".png", "image/webp": ".webp"}.get(photo.content_type or "", ".jpg")
-        (settings.uploads_dir / f"{report.id}{suffix}").write_bytes(content)
-        photo_url = f"/uploads/{report.id}{suffix}"
+        photo_row = ReportPhoto(report_id=report.id, content_type=photo.content_type or "image/jpeg", data=content)
+    photo_url = f"/api/photos/{report.id}" if photo_row else None
 
     row = Report(
         **report.model_dump(exclude={"created_at"}),
@@ -271,9 +267,21 @@ async def create_report(
         user_id=user.id if user else None,
     )
     session.add(row)
+    session.flush()  # the report must exist before its photo
+    if photo_row:
+        session.add(photo_row)
     session.commit()
     session.refresh(row)
     return {**row.model_dump(), "sync_state": "synced"}
+
+
+@app.get("/api/photos/{report_id}", tags=["reports"])
+def report_photo(report_id: str, session: SessionDep) -> Response:
+    photo = session.get(ReportPhoto, report_id)
+    if photo is None:
+        raise HTTPException(404, "no photo for this report")
+    # A report's photo never changes, so phones and the offline cache may keep it.
+    return Response(photo.data, media_type=photo.content_type, headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @app.post("/api/ingest", tags=["sensors"])
@@ -426,3 +434,18 @@ def register_device(payload: DeviceIn, session: SessionDep, x_admin_token: Annot
     result = device.model_dump()
     refresh_fields(session, [payload.field_id])
     return result
+
+
+@app.post("/api/admin/satellite-update", tags=["admin"], status_code=202)
+def trigger_satellite_update(background: BackgroundTasks, x_admin_token: Annotated[str | None, Header()] = None) -> dict[str, Any]:
+    """Starts fetching new Sentinel-2 images for every field (in the background). Called by
+    the scheduled GitHub Action (.github/workflows/satellite-update.yml), because free hosting
+    puts the server to sleep and its own timer can't be relied on. Needs X-Admin-Token."""
+    if not settings.admin_token:
+        raise HTTPException(503, "disabled: set ADMIN_TOKEN")
+    if x_admin_token != settings.admin_token:
+        raise HTTPException(401, "missing or wrong X-Admin-Token")
+    if not satellite.configured():
+        return {"started": False, "reason": "CDSE_CLIENT_ID / CDSE_CLIENT_SECRET are not set"}
+    background.add_task(update_satellite)
+    return {"started": True}

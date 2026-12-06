@@ -83,7 +83,7 @@ class Report(SQLModel, table=True):
     lat: float
     lon: float
     urgency: str
-    photo: str | None = None  # URL path, e.g. /uploads/R-0009.jpg
+    photo: str | None = None  # URL path, e.g. /api/photos/R-0009
     status: str
     created_at: str
     source: str
@@ -152,3 +152,14 @@ class UserSession(SQLModel, table=True):
     user_id: str = Field(foreign_key="user.id", index=True)
     created_at: str
     expires_at: str
+
+
+class ReportPhoto(SQLModel, table=True):
+    """A report's photo, stored in the database (phones shrink photos to ~100-300 kB first).
+    Hosting platforms' free disks are wiped on restart; the database is kept."""
+
+    __tablename__ = "report_photo"
+
+    report_id: str = Field(primary_key=True, foreign_key="report.id")
+    content_type: str
+    data: bytes

@@ -3,6 +3,8 @@ fastapi==0.165.0
 uvicorn[standard]==0.55.0
 sqlmodel==0.0.50
 python-multipart==0.0.34
+# Postgres driver, used only when DATABASE_URL is set (production)
+psycopg[binary]==3.3.9
 
 # Tests
 pytest==9.2.0

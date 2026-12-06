@@ -76,6 +76,8 @@ npm run dev:api
 
 API docs: http://localhost:8000/docs.
 
+Putting it online (Netlify + Render + Neon, all free): [docs/deploy.md](docs/deploy.md).
+
 ## What's in the app
 
 | Page | What it shows |

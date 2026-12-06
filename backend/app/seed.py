@@ -14,7 +14,7 @@ from sqlmodel import Session, SQLModel, delete, select
 from .config import DATA_DIR, get_settings
 from .db import init_db
 from .monitoring import rebuild_history
-from .models import AlertEvent, Device, FarmField, FieldStatus, Irrigation, Meta, Observation, Reading, Report
+from .models import AlertEvent, Device, FarmField, FieldStatus, Irrigation, Meta, Observation, Reading, Report, ReportPhoto
 
 
 def _read_csv(path: Path) -> list[dict[str, str]]:
@@ -61,13 +61,13 @@ def seed(session: Session, data_dir: Path = DATA_DIR) -> bool:
 
 
 def reset(session: Session) -> None:
-    for table in (AlertEvent, FieldStatus, Meta, Reading, Observation, Irrigation, Device, Report, FarmField):
+    for table in (AlertEvent, FieldStatus, Meta, Reading, Observation, Irrigation, Device, ReportPhoto, Report, FarmField):
         session.exec(delete(table))
     session.commit()
 
 
 if __name__ == "__main__":
-    engine = init_db(get_settings().database_path)
+    engine = init_db(get_settings().database_url)
     SQLModel.metadata.create_all(engine)
     with Session(engine) as s:
         if "--reset" in sys.argv:

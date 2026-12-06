@@ -162,12 +162,8 @@ which phones need for offline mode and "Install app".
    → GitHub* → choose this repository. The settings are read from `netlify.toml`.
 2. Deploy. Without further settings the site runs in **file mode** (the bundled demo
    data, no server needed).
-3. **API mode:** the Python backend can't run on Netlify. Host it elsewhere (e.g. Render
-   or Railway, both with a free tier: start command
-   `uvicorn app.main:app --host 0.0.0.0 --port $PORT` in `backend/`, and a persistent disk
-   for the SQLite file). Then on Netlify set *Site configuration → Environment variables →
-   `VITE_API_URL` = `https://your-backend…`* and redeploy. On the backend, add the Netlify
-   address to `CORS_ORIGINS`.
+3. **API mode:** the Python backend can't run on Netlify. Host it on Render with a free
+   Neon database. Step by step: [docs/deploy.md](deploy.md).
 
 ## Troubleshooting (Windows)
 

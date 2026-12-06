@@ -1,0 +1,33 @@
+# Every 12 hours: wake the API (free hosting sleeps when idle) and ask it to fetch new
+# Sentinel-2 images for every field. Needs two repository secrets (Settings → Secrets and
+# variables → Actions): API_URL (e.g. https://agrimon-api.onrender.com) and ADMIN_TOKEN
+# (the same value as on the server). Without them the job does nothing.
+name: Satellite update
+
+on:
+  schedule:
+    - cron: "17 */12 * * *" # 00:17 and 12:17 UTC
+  workflow_dispatch: # also a "Run workflow" button on GitHub
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Wake the API and start the update
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$ADMIN_TOKEN" ]; then
+            echo "API_URL / ADMIN_TOKEN secrets are not set: nothing to do."
+            exit 0
+          fi
+          # A sleeping free server takes up to ~1 minute to wake up.
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 "$API_URL/api/health"; then break; fi
+            echo "API not awake yet (attempt $attempt), waiting…"; sleep 20
+          done
+          curl -fsS --max-time 60 -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$API_URL/api/admin/satellite-update"
+          # Keep the server awake a little while the update runs in the background.
+          sleep 120; curl -fsS --max-time 60 "$API_URL/api/health"

@@ -1,4 +1,4 @@
-"""Test setup: every test run uses a fresh temporary database and uploads folder."""
+"""Test setup: every test run uses a fresh temporary SQLite database."""
 
 import os
 import sys
@@ -9,7 +9,7 @@ import pytest
 
 _tmp = Path(tempfile.mkdtemp(prefix="agrimon-test-"))
 os.environ["DATABASE_PATH"] = str(_tmp / "test.db")
-os.environ["UPLOADS_DIR"] = str(_tmp / "uploads")
+os.environ["DATABASE_URL"] = ""  # always the temporary SQLite file, never a real database
 os.environ["INGEST_TOKEN"] = "test-token"
 # Tests never call Copernicus: no satellite credentials, no satellite timer.
 os.environ["CDSE_CLIENT_ID"] = ""
