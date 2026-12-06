@@ -28,15 +28,8 @@ export function LimitationsNote() {
   )
 }
 
-/** The project logo mark: a leaf inside a satellite orbit. */
+/** The project logo: a green globe with an orbiting satellite (public/images/logo-mark.png,
+ *  made from logo.jpg by tools/icons/make_icons.py). Decorative: the name is always next to it. */
 export function BrandMark({ size = 32 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="brand-mark">
-      <circle cx="16" cy="16" r="15" fill="#0F5132" />
-      <ellipse cx="16" cy="16" rx="13" ry="5.5" fill="none" stroke="#A5D6A7" strokeWidth="1.4" transform="rotate(-30 16 16)" />
-      <path d="M11 21c0-6 4-10 11-11-1 7-5 11-11 11z" fill="#3DDC84" />
-      <path d="M11 21l6-6" stroke="#0F5132" strokeWidth="1.4" strokeLinecap="round" />
-      <circle cx="26.5" cy="9.5" r="2" fill="#7BB3E6" />
-    </svg>
-  )
+  return <img src="/images/logo-mark.png" width={size} height={size} alt="" className="brand-mark" decoding="async" />
 }

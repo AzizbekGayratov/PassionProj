@@ -206,5 +206,14 @@ the ESP32 toolchain (~5–6 GB).
 
 ## App icons
 
-`node tools/icons/make-icons.mjs` draws the app icons (PNG) and the favicon from simple
-shapes, with no image library. Re-run it after changing the logo.
+The official logo is `apps/web/public/images/logo.jpg`. Every other size (the
+transparent mark used in the app, app icons, maskable Android icon, iPhone icon, favicon) is
+made from it:
+
+```powershell
+pip install pillow
+python tools/icons/make_icons.py
+```
+
+Re-run it after replacing `logo.jpg`. Pillow is only needed for this one-off step, not by
+the app.

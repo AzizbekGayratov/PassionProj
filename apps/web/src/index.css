@@ -658,3 +658,8 @@ textarea {
     animation: none;
   }
 }
+
+.brand-mark {
+  flex: none;
+  object-fit: contain;
+}
