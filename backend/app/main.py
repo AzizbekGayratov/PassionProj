@@ -21,11 +21,13 @@ from sqlmodel import Session, col, func, select
 from .alerts import assess_field, explain_en
 from .config import get_settings
 from . import satellite
+from .accounts import router as accounts_router
+from .auth import current_user, optional_user
 from .db import get_engine, get_session, init_db
 import math
 import secrets
 
-from .models import AlertEvent, Device, FarmField, FieldStatus, Irrigation, Observation, Reading, Report
+from .models import AlertEvent, Device, FarmField, FieldStatus, Irrigation, Observation, Reading, Report, User
 from .monitoring import event_dict, field_summary, now_iso, rebuild_history, refresh_fields
 from .schemas import UZ_LAT, UZ_LON, DeviceIn, FieldIn, IngestIn, IrrigationIn, ReportIn
 from .seed import seed
@@ -90,10 +92,11 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["*"],
 )
 settings.uploads_dir.mkdir(parents=True, exist_ok=True)
+app.include_router(accounts_router)
 app.mount("/uploads", StaticFiles(directory=settings.uploads_dir), name="uploads")
 
 
@@ -239,6 +242,7 @@ def list_reports(session: SessionDep) -> list[dict[str, Any]]:
 async def create_report(
     session: SessionDep,
     report: Annotated[ReportIn, Form()],
+    user: Annotated[User | None, Depends(optional_user)],
     photo: Annotated[UploadFile | None, File()] = None,
 ) -> dict[str, Any]:
     """Accepts a report as multipart/form-data (fields + optional photo).
@@ -264,6 +268,7 @@ async def create_report(
         photo=photo_url,
         status="reported",
         source="device",
+        user_id=user.id if user else None,
     )
     session.add(row)
     session.commit()
@@ -349,7 +354,7 @@ def _area_ha(ring: list[tuple[float, float]]) -> float:
 
 
 @app.post("/api/fields", tags=["fields"], status_code=201)
-def register_field(payload: FieldIn, session: SessionDep, background: BackgroundTasks) -> dict[str, Any]:
+def register_field(payload: FieldIn, session: SessionDep, background: BackgroundTasks, user: Annotated[User, Depends(current_user)]) -> dict[str, Any]:
     """Registers a field drawn on the map (anywhere in Uzbekistan). Its Sentinel-2 history
     (from SATELLITE_START) is fetched right after, in the background; until then it is
     "Not assessed"."""
@@ -372,6 +377,7 @@ def register_field(payload: FieldIn, session: SessionDep, background: Background
         village=payload.village,
         refill_point_pct=payload.refill_point_pct or DEFAULT_REFILL_PCT[payload.crop],
         source="registered",
+        owner_id=user.id,
         boundary_json=json.dumps({"type": "Polygon", "coordinates": [[list(p) for p in ring + [ring[0]]]]}),
     )
     session.add(field)
@@ -382,7 +388,7 @@ def register_field(payload: FieldIn, session: SessionDep, background: Background
 
 
 @app.post("/api/irrigation", tags=["fields"], status_code=201)
-def report_irrigation(payload: IrrigationIn, session: SessionDep) -> dict[str, Any]:
+def report_irrigation(payload: IrrigationIn, session: SessionDep, user: Annotated[User | None, Depends(optional_user)]) -> dict[str, Any]:
     """An irrigation reported by a farmer. Reporting the same field and date twice is
     harmless (the offline queue may retry). The field's alert is updated right away."""
     if session.get(FarmField, payload.field_id) is None:
@@ -392,7 +398,7 @@ def report_irrigation(payload: IrrigationIn, session: SessionDep) -> dict[str, A
         raise HTTPException(422, "irrigation date is in the future")
     existing = session.exec(select(Irrigation).where(Irrigation.field_id == payload.field_id, Irrigation.date == day)).first()
     if existing is None:
-        session.add(Irrigation(field_id=payload.field_id, date=day, source="farmer_report"))
+        session.add(Irrigation(field_id=payload.field_id, date=day, source="farmer_report", reported_by=user.id if user else None))
         session.commit()
         refresh_fields(session, [payload.field_id])
     status = session.get(FieldStatus, payload.field_id)

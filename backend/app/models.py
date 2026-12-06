@@ -18,6 +18,7 @@ class FarmField(SQLModel, table=True):
     refill_point_pct: float
     source: str
     boundary_json: str  # GeoJSON Polygon geometry, as text
+    owner_id: str | None = Field(default=None, index=True)  # the user who registered it (None = demo/seed data)
 
 
 class Observation(SQLModel, table=True):
@@ -60,6 +61,7 @@ class Irrigation(SQLModel, table=True):
     field_id: str = Field(foreign_key="field.id", index=True)
     date: str
     source: str
+    reported_by: str | None = None  # user id, if a signed-in user reported it
 
 
 class Device(SQLModel, table=True):
@@ -85,6 +87,7 @@ class Report(SQLModel, table=True):
     status: str
     created_at: str
     source: str
+    user_id: str | None = Field(default=None, index=True)  # who sent it, if signed in
 
 
 class FieldStatus(SQLModel, table=True):
@@ -120,3 +123,32 @@ class Meta(SQLModel, table=True):
 
     key: str = Field(primary_key=True)
     value: str
+
+
+class User(SQLModel, table=True):
+    """An account: a farmer, an agronomist or a water user. The password itself is never
+    stored, only a salted scrypt hash of it (see app/auth.py)."""
+
+    __tablename__ = "user"
+
+    id: str = Field(primary_key=True)  # e.g. "U-3f9a1c2b"
+    email: str = Field(unique=True, index=True)  # stored lower-case
+    name: str
+    role: str  # farmer | agronomist | water_user | admin
+    village: str = ""
+    phone: str = ""
+    lang: str = "en"  # en | uz
+    password_hash: str
+    created_at: str
+
+
+class UserSession(SQLModel, table=True):
+    """A signed-in device. The app holds a random token; we store only its SHA-256 hash,
+    so a leaked database doesn't leak working sessions."""
+
+    __tablename__ = "user_session"
+
+    token_hash: str = Field(primary_key=True)
+    user_id: str = Field(foreign_key="user.id", index=True)
+    created_at: str
+    expires_at: str

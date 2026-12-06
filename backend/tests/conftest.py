@@ -19,6 +19,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 @pytest.fixture(scope="session")
+def auth(client):
+    """Authorization header of a signed-in test user."""
+    body = {"name": "Test Farmer", "email": "farmer@example.com", "password": "correct horse 42"}
+    token = client.post("/api/auth/register", json=body).json()["token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture(scope="session")
 def client():
     from fastapi.testclient import TestClient
 

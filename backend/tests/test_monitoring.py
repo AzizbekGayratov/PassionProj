@@ -32,8 +32,9 @@ def test_field_detail(client):
     assert client.get("/api/fields/NOPE/detail").status_code == 404
 
 
-def test_register_field_anywhere_in_uzbekistan(client):
-    created = client.post("/api/fields", json=FIELD)
+def test_register_field_anywhere_in_uzbekistan(client, auth):
+    assert client.post("/api/fields", json=FIELD).status_code == 401  # needs an account
+    created = client.post("/api/fields", json=FIELD, headers=auth)
     assert created.status_code == 201
     f = created.json()
     assert f["properties"]["id"].startswith("UZ-")
@@ -43,14 +44,14 @@ def test_register_field_anywhere_in_uzbekistan(client):
     assert any(x["properties"]["id"] == f["properties"]["id"] for x in client.get("/api/summary").json()["fields"])
 
 
-def test_register_field_rejects_bad_shapes(client):
+def test_register_field_rejects_bad_shapes(client, auth):
     outside = {**FIELD, "boundary": {"type": "Polygon", "coordinates": [[[30.0, 50.0], [30.1, 50.0], [30.1, 50.1]]]}}
-    assert client.post("/api/fields", json=outside).status_code == 422
+    assert client.post("/api/fields", json=outside, headers=auth).status_code == 422
     line = {**FIELD, "boundary": {"type": "Polygon", "coordinates": [[[66.9, 39.04], [66.91, 39.04]]]}}
-    assert client.post("/api/fields", json=line).status_code == 422
+    assert client.post("/api/fields", json=line, headers=auth).status_code == 422
     huge = {**FIELD, "boundary": {"type": "Polygon", "coordinates": [[[66.0, 39.0], [67.0, 39.0], [67.0, 40.0], [66.0, 40.0]]]}}
-    assert client.post("/api/fields", json=huge).status_code == 422
-    assert client.post("/api/fields", json={**FIELD, "crop": "rice"}).status_code == 422
+    assert client.post("/api/fields", json=huge, headers=auth).status_code == 422
+    assert client.post("/api/fields", json={**FIELD, "crop": "rice"}, headers=auth).status_code == 422
 
 
 def test_reported_irrigation_updates_the_alert(client):
@@ -66,10 +67,10 @@ def test_reported_irrigation_updates_the_alert(client):
     assert client.post("/api/irrigation", json={"field_id": "NOPE", "date": as_of}).status_code == 404
 
 
-def test_register_device_needs_admin_token(client, monkeypatch):
+def test_register_device_needs_admin_token(client, auth, monkeypatch):
     from app import main
 
-    field_id = client.post("/api/fields", json={**FIELD, "name": "Detector plot"}).json()["properties"]["id"]
+    field_id = client.post("/api/fields", json={**FIELD, "name": "Detector plot"}, headers=auth).json()["properties"]["id"]
     device = {"id": "DET-REAL-1", "field_id": field_id, "lat": 39.041, "lon": 66.902}
 
     monkeypatch.setattr(main, "settings", main.settings.__class__(**{**main.settings.__dict__, "admin_token": None}))
